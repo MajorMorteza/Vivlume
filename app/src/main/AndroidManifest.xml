@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- حالت تلویزیون (۱٫۱۷٫۰): روی گوشی هم نصب شود، پس هیچ‌کدام اجباری نیست -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- موزیک‌پلیر آزمایشی (۱٫۱۰٫۰) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- دانلود چندرشته‌ای استریم در پس‌زمینه (۱٫۱۳٫۰) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- پخش موسیقی با صفحهٔ خاموش (setWakeMode)؛ نبودنش کرش SecurityException می‌داد (۱٫۱۰٫۲) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- برای پیدا کردن تلگرام هنگام «ارسال لاگ برای موسی» (نسخهٔ ۱٫۶٫۱) -->
+    <queries>
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
+        <package android:name="org.thunderdog.challegram" />
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+    </queries>
+    <application
+        android:label="Vibe Player"
+        android:banner="@drawable/tv_banner"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MortezaPlayer"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:usesCleartextTraffic="true">
+        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- ورودی لانچر تلویزیون (۱٫۱۷٫۰)؛ روی باکس MainActivity به TvActivity می‌رود -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".TvActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".SetupActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".VaultActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".SettingsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".MusicActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".AiChatActivity" android:exported="false" android:screenOrientation="portrait" />
+        <service android:name=".MusicService" android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+        <service android:name=".DownloadService" android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <activity android:name=".PlayerActivity" android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.MortezaPlayer.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="video/*" />
+                <data android:scheme="file" android:mimeType="video/*" />
+                <data android:scheme="http" android:mimeType="video/*" />
+                <data android:scheme="https" android:mimeType="video/*" />
+                <data android:scheme="http" android:mimeType="application/x-mpegURL" />
+                <data android:scheme="https" android:mimeType="application/x-mpegURL" />
+                <data android:scheme="http" android:mimeType="application/dash+xml" />
+                <data android:scheme="https" android:mimeType="application/dash+xml" />
+            </intent-filter>
+        </activity>
+        <!-- اشتراک‌گذاری فایل لاگ (.txt) با تلگرام؛ هیچ توکن/رازی در برنامه نیست -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

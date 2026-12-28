@@ -1,0 +1,626 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- متن‌های رابط کاربری (نسخهٔ ۱٫۸٫۹): منبع استاندارد اندروید؛
+     L10n در زمان اجرا همین منابع را می‌خواند و نقشهٔ داخل کد فقط
+     پشتیبان تست‌های واحد است. کلید هر رشته از متن فارسی ساخته شده
+     تا تغییر تایپی متن، ناهماهنگی با XML را در تست کامل‌بودن نشان دهد. -->
+<resources>
+    <string name="str_82fc9c972e0a" formatted="false">"سینمای شخصی تو"</string>
+    <string name="str_a888642d4f78" formatted="false">"پخش حرفه‌ای • کدک‌های کامل • LUT"</string>
+    <string name="str_a99c0a4d44ae" formatted="false">"هر فیلمی، با رنگ\nدلخواه خودت"</string>
+    <string name="str_42cbf5671273" formatted="false">"ویدیوهات رو با رنگ دلخواه خودت ببین."</string>
+    <string name="str_78f532dffcfc" formatted="false">"ادامهٔ تماشا"</string>
+    <string name="str_2336fbf7bc05" formatted="false">"ویدیوهای گوشی"</string>
+    <string name="str_074e824b0455" formatted="false">"در حال جست‌وجوی ویدیوها…"</string>
+    <string name="str_e0022f7fe203" formatted="false">"جست‌وجو در ویدیوها…"</string>
+    <string name="str_23cae9c675f2" formatted="false">"دسترسی به ویدیوها داده نشد"</string>
+    <string name="str_f772d4cf7634" formatted="false">"بدون اجازه، فهرست ویدیوهای گوشی نشون داده نمی‌شه؛ با دکمهٔ زیر فایلت رو باز کن."</string>
+    <string name="str_4a2a378fee32" formatted="false">"ویدیو"</string>
+    <string name="str_d26ef31b40d1" formatted="false">"هنوز ویدیویی پیدا نشد"</string>
+    <string name="str_4fa7db64446e" formatted="false">"روی گوشی ویدیویی پیدا نکردیم؛ با دکمهٔ زیر از هر پوشه‌ای فایل باز کن."</string>
+    <string name="str_df54cc5716bd" formatted="false">"نتیجه‌ای نیست"</string>
+    <string name="str_308d95a04dd7" formatted="false">"انتخاب ویدیو از فایل‌ها"</string>
+    <string name="str_7b333ff2c947" formatted="false">"پخش محلی"</string>
+    <string name="str_185a4f66622e" formatted="false">"استریم"</string>
+    <string name="str_046d23c2b3f5" formatted="false">"همهٔ ویدیوها"</string>
+    <string name="str_6dbfec4fe683" formatted="false">"پوشه‌ها"</string>
+    <string name="str_237376cc37d3" formatted="false">"دو ستونه"</string>
+    <string name="str_6936f97f2b66" formatted="false">"لیست"</string>
+    <string name="str_6e5c6340c850" formatted="false">"چینش ویدیوها"</string>
+    <string name="str_794d4ddf6ecf" formatted="false">"بازگشت به پوشه‌ها"</string>
+    <string name="str_c2f9e6bd12f4" formatted="false">"پوشهٔ دیگری"</string>
+    <string name="str_535eaaba2e49" formatted="false">"حافظهٔ داخلی"</string>
+    <string name="str_3e1cf839cd39" formatted="false">"استریم از طریق URL"</string>
+    <string name="str_e014d0218db5" formatted="false">"لینک مستقیم ویدیو یا جریان زنده را وارد کن؛ MP4/WebM و HLS ‏(.m3u8) و DASH ‏(.mpd) پشتیبانی می‌شوند."</string>
+    <string name="str_c07a65f96a18" formatted="false">"پخش استریم"</string>
+    <string name="str_3145136b39c5" formatted="false">"الصاق از کلیپ‌بورد"</string>
+    <string name="str_71c583a972d4" formatted="false">"کلیپ‌بورد خالی است"</string>
+    <string name="str_7c5cfb0893f7" formatted="false">"آدرس‌های اخیر"</string>
+    <string name="str_e090b93d07b5" formatted="false">"پاک‌کردن همه"</string>
+    <string name="str_2f13e6c0939d" formatted="false">"آدرس استریم درست نیست"</string>
+    <string name="str_bca613f40c98" formatted="false">"مستقیم"</string>
+    <string name="str_5af6e4df2ea5" formatted="false">"آدرس خالی است؛ لینک استریم را وارد یا الصاق کن."</string>
+    <string name="str_7b9510cc318b" formatted="false">"آدرس نباید فاصله داشته باشد؛ لینک کامل را بدون فاصله وارد کن."</string>
+    <string name="str_aafec002b426" formatted="false">"قالب آدرس درست نیست؛ نمونه: https://example.com/movie.mp4"</string>
+    <string name="str_c3938bdcd613" formatted="false">"فقط آدرس‌های http و https پشتیبانی می‌شوند."</string>
+    <string name="str_d4673f8e2a01" formatted="false">"نام سرور در آدرس پیدا نشد؛ لینک کامل را وارد کن."</string>
+    <string name="str_fd62e29f9c73" formatted="false">"تنظیمات برنامه"</string>
+    <string name="str_85c6d472af6f" formatted="false">"ظاهر و محیط برنامه"</string>
+    <string name="str_900b9b45c4ef" formatted="false">"زبان، حالت شب و روز، پالت رنگی"</string>
+    <string name="str_ddf59430d1ba" formatted="false">"کنترل‌ها، حرکات لمسی، پیش‌فرض‌ها"</string>
+    <string name="str_87a4b333cbd7" formatted="false">"زیرنویس"</string>
+    <string name="str_7083cfdfe2c2" formatted="false">"پخش"</string>
+    <string name="str_13e87785488c" formatted="false">"زیرنویس، صدا، تصویر و LUT"</string>
+    <string name="str_1e68bed3a89d" formatted="false">"محیط پلیر، زیرنویس، صدا، تصویر و LUT"</string>
+    <string name="str_2d65f5092650" formatted="false">"زیرنویس، صدا و تصویر"</string>
+    <string name="str_511f60bace5c" formatted="false">"اندازه، رنگ و موقعیت"</string>
+    <string name="str_f6d3fa0520ae" formatted="false">"صدا"</string>
+    <string name="str_7c1704bbb9b2" formatted="false">"تصویر"</string>
+    <string name="str_d3fd1df4d6b3" formatted="false">"حرکت تنظیم صدا"</string>
+    <string name="str_023650eb4360" formatted="false">"تصویر و LUT"</string>
+    <string name="str_b0dc14f5b84f" formatted="false">"روشنایی، کنتراست، اشباع و پالت رنگی فیلم"</string>
+    <string name="str_76e8ec75140f" formatted="false">"بافر، هدر، User-Agent و تاریخچه"</string>
+    <string name="str_51b3e0b1e88e" formatted="false">"لاگ و عیب‌یابی"</string>
+    <string name="str_13d576eca3ac" formatted="false">"مشاهدهٔ لاگ و ارسال برای موسی"</string>
+    <string name="str_8b10e57557a2" formatted="false">"دربارهٔ برنامه"</string>
+    <string name="str_8542d2ab988a" formatted="false">"توضیح برنامه، نسخه و مجوزها"</string>
+    <string name="str_a7976da7948a" formatted="false">"بازگشت"</string>
+    <string name="str_4d640e03c881" formatted="false">"همهٔ تنظیم‌ها همان لحظه ذخیره می‌شوند و در اجرای بعدی برنامه هم می‌مانند."</string>
+    <string name="str_895f141939fb" formatted="false">"تأخیر زیرنویس"</string>
+    <string name="str_09b99b72accb" formatted="false">"موقعیت زیرنویس"</string>
+    <string name="str_786f6af93c1a" formatted="false">"خیلی پایین"</string>
+    <string name="str_a674038d3934" formatted="false">"پایین"</string>
+    <string name="str_9dee52e9d5b9" formatted="false">"کمی بالاتر"</string>
+    <string name="str_e7b3a6a6128e" formatted="false">"وسط پایین"</string>
+    <string name="str_9afda6da4874" formatted="false">"بالاتر"</string>
+    <string name="str_a1a12a76c036" formatted="false">"نزدیک وسط"</string>
+    <string name="str_17ddb2fa07bb" formatted="false">"موقعیت زیرنویس داخل پلیر هم با قدم‌های ریزتر قابل تنظیم است و همان‌جا ذخیره می‌شود؛ تأخیر زیرنویس هم داخل خود پلیر هنگام پخش تنظیم می‌شود."</string>
+    <string name="str_4df420a1d060" formatted="false">"تأخیر زیرنویس و تأخیر صدا داخل خود پلیر هنگام پخش تنظیم می‌شود."</string>
+    <string name="str_5b687a4b0bb2" formatted="false">"تأخیر صدا"</string>
+    <string name="str_07bac67d22d6" formatted="false">"انتخاب ترک صوتی و تأخیر صدا داخل خود پلیر هنگام پخش انجام می‌شود."</string>
+    <string name="str_c72fcd64bd10" formatted="false">"روشنایی تصویر"</string>
+    <string name="str_0184b3b778e4" formatted="false">"کنتراست تصویر"</string>
+    <string name="str_f5c929c0d8f8" formatted="false">"اشباع رنگ تصویر"</string>
+    <string name="str_91d51c4ad41c" formatted="false">"LUT فعلی"</string>
+    <string name="str_8ed7ab665ec8" formatted="false">"بدون LUT"</string>
+    <string name="str_29355b068c41" formatted="false">"فایل سفارشی"</string>
+    <string name="str_170e66203f7d" formatted="false">"انتخاب LUT داخل پلیر و در بخش تنظیم تصویر انجام می‌شود."</string>
+    <string name="str_63e1ae434a85" formatted="false">"شدت LUT"</string>
+    <string name="str_01178c4810ba" formatted="false">"بازنشانی تنظیم تصویر"</string>
+    <string name="str_335cd2d9ff83" formatted="false">"تنظیم تصویر بازنشانی شد"</string>
+    <string name="str_5aa06489f492" formatted="false">"تنظیم دقیق روشنایی، کنتراست، اشباع و انتخاب از ۳۶ پریست LUT داخل پلیر و در بخش تنظیم تصویر با پیش‌نمایش زنده انجام می‌شود."</string>
+    <string name="str_19d94228d5e7" formatted="false">"دربارهٔ Vibe Player"</string>
+    <string name="str_5e3e02ad1653" formatted="false">"Vibe Player پخش‌کنندهٔ ویدیوی شخصی مرتضی است: پخش فایل‌های محلی و استریم از طریق URL ‏(MP4/WebM و HLS/DASH)، کدک‌های کامل FFmpeg، حرکات لمسی حرفه‌ای، تنظیم روشنایی/کنتراست/اشباع و ۳۶ پریست LUT سینمایی، زیرنویس و صدای قابل تنظیم، پالت‌های رنگی و حالت شب/روز، و رابط فارسی و انگلیسی."</string>
+    <string name="str_3bfb870572f4" formatted="false">"سازنده"</string>
+    <string name="str_b13235f625e9" formatted="false">"ساخته‌شده برای مرتضی"</string>
+    <string name="str_70940825d7d1" formatted="false">"موسی"</string>
+    <string name="str_79b509dea2a8" formatted="false">"مجوزها"</string>
+    <string name="str_c32d951be0fc" formatted="false">"خود برنامه"</string>
+    <string name="str_044fb9758d41" formatted="false">"کد Vibe Player با مجوز MIT منتشر شده است؛ استفاده، کپی و تغییر آن آزاد است."</string>
+    <string name="str_a52616a01318" formatted="false">"پریست‌های LUT ‏Clipabay"</string>
+    <string name="str_8934ee66567e" formatted="false">"۱۶ پریست LUT از Clipabay با مجوز CC0 (مالکیت عمومی) آمده‌اند؛ بقیهٔ پریست‌ها ساختهٔ خود برنامه‌اند."</string>
+    <string name="str_df821fcf7af4" formatted="false">"کتابخانه‌های Media3 با مجوز Apache 2.0 و اجزای FFmpeg با مجوز LGPL استفاده شده‌اند؛ متن کامل مجوزها در مستندات پروژه آمده است."</string>
+    <string name="str_6679c643ad2d" formatted="false">"تازه‌های این نسخه"</string>
+    <string name="str_ab9b4492b7b2" formatted="false">"نسخهٔ ۱٫۸٫۷: دیزاین جدید نوار پایین پلیر؛ آیکون یکی‌شدهٔ زیرنویس و صدا حذف شد و در نوار فقط دکمهٔ زیرنویس با آیکون کلاسیک و واضح CC هست، کنار تنظیم تصویر و تمام‌صفحه. ترک صدا و تأخیرش حذف نشده و داخل شیت زیرنویس با بخش جدا و در منوی تنظیمات پلیر در دسترس است؛ همهٔ ویژگی‌ها حفظ شده‌اند."</string>
+    <string name="str_a0a519bdaf1e" formatted="false">"زبان برنامه"</string>
+    <string name="str_66030b732726" formatted="false">"فارسی"</string>
+    <string name="str_36a74d2f5027" formatted="false">"انگلیسی"</string>
+    <string name="str_0f0055351319" formatted="false">"حالت نمایش"</string>
+    <string name="str_9aa143ba142f" formatted="false">"حالت شب"</string>
+    <string name="str_45645c652071" formatted="false">"حالت روز"</string>
+    <string name="str_da387e9d3caf" formatted="false">"هماهنگ با سیستم"</string>
+    <string name="str_91ca0446101d" formatted="false">"پالت رنگی رابط کاربری"</string>
+    <string name="str_3217be70f380" formatted="false">"سبز سیدی و شاموتی"</string>
+    <string name="str_9a50f7f2acc3" formatted="false">"بنفش نیمه‌شب"</string>
+    <string name="str_0aedfa232b4f" formatted="false">"غروب مرجانی"</string>
+    <string name="str_057bb430e144" formatted="false">"شب زمردی"</string>
+    <string name="str_ddc59b202a7a" formatted="false">"گرافیت و طلایی"</string>
+    <string name="str_dc4473358cf5" formatted="false">"آبی اقیانوسی"</string>
+    <string name="str_5e50258c26c0" formatted="false">"رز نوآر"</string>
+    <string name="str_4a727a0bb069" formatted="false">"پلیر و استریم"</string>
+    <string name="str_31e214811716" formatted="false">"شخصی‌سازی محیط پلیر"</string>
+    <string name="str_74876eb9f1ea" formatted="false">"کنترل‌ها، حرکات، زیرنویس"</string>
+    <string name="str_912de3d8ed16" formatted="false">"تنظیمات استریم URL"</string>
+    <string name="str_b12a004870c6" formatted="false">"بافر، هدر، User-Agent"</string>
+    <string name="str_4995ad7feadd" formatted="false">"لاگ برنامه"</string>
+    <string name="str_82a63b5bd25b" formatted="false">"مشاهدهٔ لاگ"</string>
+    <string name="str_0ecdb70a5c76" formatted="false">"ارسال لاگ برای موسی"</string>
+    <string name="str_c54db880ad71" formatted="false">"فایل لاگ در تلگرام"</string>
+    <string name="str_7200eadea0ec" formatted="false">"اگه خطایی دیدی، با «ارسال لاگ برای موسی» لاگ کامل به‌صورت فایل به تلگرام می‌رود؛ فقط چت موسی رو انتخاب کن و ارسال رو بزن تا دقیق پیداش کنیم."</string>
+    <string name="str_9195c560d7e2" formatted="false">"فایل لاگ در تلگرام باز می‌شود؛ چت موسی رو انتخاب کن و ارسال رو بزن."</string>
+    <string name="str_908e4ebdda36" formatted="false">"چت موسی رو انتخاب کن و ارسال رو بزن"</string>
+    <string name="str_d7f4b1bf0e1e" formatted="false">"کپی همهٔ لاگ"</string>
+    <string name="str_06b5d81e92c1" formatted="false">"اشتراک‌گذاری"</string>
+    <string name="str_803a2510e2c9" formatted="false">"پاک‌کردن"</string>
+    <string name="str_d3f0c00397d9" formatted="false">"لاگ پاک شد"</string>
+    <string name="str_2ee5722e84e1" formatted="false">"هنوز لاگی ثبت نشده است."</string>
+    <string name="str_9b860f70c440" formatted="false">"ذخیره"</string>
+    <string name="str_c78aa882a0eb" formatted="false">"ذخیره شد"</string>
+    <string name="str_fa882772c9b6" formatted="false">"بستن"</string>
+    <string name="str_af49530a18c1" formatted="false">"کپی خطا"</string>
+    <string name="str_b5d787ec2e12" formatted="false">"خطای Vibe Player"</string>
+    <string name="str_45fa9ab5fedb" formatted="false">"کپی شد؛ می‌تونی برای موسی بفرستی"</string>
+    <string name="str_5235a8d9bb10" formatted="false">"با دکمهٔ «ارسال لاگ برای موسی» لاگ کامل و همین خطا به‌صورت فایل به تلگرام می‌رود؛ فقط چت موسی را انتخاب کن و ارسال را بزن."</string>
+    <string name="str_c48cd95abd70" formatted="false">"پنهان‌شدن خودکار کنترل‌ها"</string>
+    <string name="str_d39f1002dceb" formatted="false">"هرگز"</string>
+    <string name="str_36ebef8b3030" formatted="false">"دوبار لمس: جلو/عقب"</string>
+    <string name="str_a5fd3c891a7d" formatted="false">"سرعت پیش‌فرض پخش"</string>
+    <string name="str_d5f27dea2287" formatted="false">"برازش"</string>
+    <string name="str_06314b72fbe0" formatted="false">"پر کردن صفحه"</string>
+    <string name="str_0438c7e06214" formatted="false">"برش و زوم"</string>
+    <string name="str_c2e64b0b7233" formatted="false">"کشیده"</string>
+    <string name="str_3bf8e7708457" formatted="false">"اجباری ۱۶:۹"</string>
+    <string name="str_5cb068b8e337" formatted="false">"اجباری ۴:۳"</string>
+    <string name="str_ec3b5349317d" formatted="false">"اندازهٔ اصلی"</string>
+    <string name="str_0734411d5593" formatted="false">"نسبت تصویر پیش‌فرض"</string>
+    <string name="str_882cf9ec3a9c" formatted="false">"زرد شاموتی"</string>
+    <string name="str_3cab44fb446f" formatted="false">"سبز سیدی"</string>
+    <string name="str_f62cc23e0153" formatted="false">"سفید"</string>
+    <string name="str_4330449c69ea" formatted="false">"قرمز"</string>
+    <string name="str_ea5056127c53" formatted="false">"رنگ نوار پیشرفت"</string>
+    <string name="str_2ea9d4b35d5d" formatted="false">"حساسیت حرکات لمسی"</string>
+    <string name="str_61896e9fe268" formatted="false">"ادامه از همان‌جا"</string>
+    <string name="str_f1621a1c308f" formatted="false">"همیشه از ابتدا"</string>
+    <string name="str_8914b68752d4" formatted="false">"ادامهٔ پخش"</string>
+    <string name="str_12c84a12c4b6" formatted="false">"حرکات لمسی پلیر"</string>
+    <string name="str_ae219538dfa4" formatted="false">"کشیدن عمودی چپ: روشنایی"</string>
+    <string name="str_525d05a191b1" formatted="false">"کشیدن عمودی راست: صدا"</string>
+    <string name="str_e77ed3f139c1" formatted="false">"کشیدن افقی: جست‌وجو در ویدیو"</string>
+    <string name="str_6ac0aa96027d" formatted="false">"روشن‌ماندن صفحه هنگام پخش"</string>
+    <string name="str_3a349490cdc3" formatted="false">"زیرنویس پیش‌فرض"</string>
+    <string name="str_bbf748288069" formatted="false">"اندازهٔ متن زیرنویس"</string>
+    <string name="str_732d80679ec2" formatted="false">"رنگ زیرنویس"</string>
+    <string name="str_93755fbddffc" formatted="false">"سرعت و نسبت تصویر انتخابی داخل پلیر هم ذخیره می‌شود و پخش بعدی با همان شروع می‌شود."</string>
+    <string name="str_e8930f98177b" formatted="false">"اندازهٔ بافر استریم"</string>
+    <string name="str_2c13f3f1954e" formatted="false">"User-Agent سفارشی"</string>
+    <string name="str_e0aa8687c055" formatted="false">"پیش‌فرض"</string>
+    <string name="str_3e6651ff7b93" formatted="false">"تنظیم شده"</string>
+    <string name="str_a1957bfd22e2" formatted="false">"خالی بگذار تا پیش‌فرض پلیر استفاده شود"</string>
+    <string name="str_6d218a905b64" formatted="false">"هدرهای سفارشی"</string>
+    <string name="str_a126c8298a63" formatted="false">"ندارد"</string>
+    <string name="str_190ca27a8db4" formatted="false">"هر خط یک هدر، مثل:\nReferer: https://example.com/\nAuthorization: Bearer …"</string>
+    <string name="str_ce0c8280b2ec" formatted="false">"ترجیح دیکدر نرم‌افزاری FFmpeg"</string>
+    <string name="str_a44e3a891646" formatted="false">"دیکدر نرم‌افزاری وقتی به کار می‌آید که گوشی کدک جریان را سخت‌افزاری پخش نمی‌کند؛ ممکن است باتری بیشتری مصرف کند."</string>
+    <string name="str_1d85ded909ff" formatted="false">"پاک‌کردن تاریخچهٔ استریم"</string>
+    <string name="str_91bdbadc50a8" formatted="false">"تاریخچهٔ استریم پاک شد"</string>
+    <string name="str_3b21a727d5db" formatted="false">"تنظیمات استریم"</string>
+    <string name="str_730be4c20503" formatted="false">"سورت ویدیوها"</string>
+    <string name="str_17e53dae280e" formatted="false">"اسم (الف تا ی)"</string>
+    <string name="str_71e93efb6f3a" formatted="false">"اسم (ی تا الف)"</string>
+    <string name="str_65935f4f9276" formatted="false">"حجم (بزرگ به کوچک)"</string>
+    <string name="str_fbbff657242c" formatted="false">"حجم (کوچک به بزرگ)"</string>
+    <string name="str_d2fc1491ac0d" formatted="false">"تاریخ (جدید به قدیم)"</string>
+    <string name="str_75496d492667" formatted="false">"تاریخ (قدیم به جدید)"</string>
+    <string name="str_3070d7b4a1f6" formatted="false">"زرد"</string>
+    <string name="str_106897405cb4" formatted="false">"سبز روشن"</string>
+    <string name="str_2fc01232d93d" formatted="false">"آبی آسمانی"</string>
+    <string name="str_cdc642e3a303" formatted="false">"صورتی"</string>
+    <string name="str_8eadfdd58591" formatted="false">"نارنجی"</string>
+    <string name="str_c4de6e6cc14d" formatted="false">"مشکی"</string>
+    <string name="str_c61aeaf9dfd5" formatted="false">"سفارشی"</string>
+    <string name="str_4535e49fed62" formatted="false">"تایمر خواب: پخش متوقف شد"</string>
+    <string name="str_b6bdeb2f4ce7" formatted="false">"صفحه قفل شد"</string>
+    <string name="str_4e6908f0e7d4" formatted="false">"برای بازنشانی روی مقدار بزن"</string>
+    <string name="str_bc60b2d69604" formatted="false">"سرعت پخش"</string>
+    <string name="str_2e241d6b8ae5" formatted="false">"نسبت تصویر"</string>
+    <string name="str_58a7b0c0dc85" formatted="false">"ترک صدا"</string>
+    <string name="str_40cb4db7d142" formatted="false">"تنظیم تصویر و LUT"</string>
+    <string name="str_fb448de76405" formatted="false">"تایمر خواب"</string>
+    <string name="str_25c499f43398" formatted="false">"فعال"</string>
+    <string name="str_551b1db85bf7" formatted="false">"خاموش"</string>
+    <string name="str_e9d7e63b0ac4" formatted="false">"تکرار A-B"</string>
+    <string name="str_8c252c0bd121" formatted="false">"نقطهٔ A ثبت شد"</string>
+    <string name="str_f72bc5212e0a" formatted="false">"قفل صفحه"</string>
+    <string name="str_ff86c7a49556" formatted="false">"تنظیمات پخش"</string>
+    <string name="str_9ffcd616bb7c" formatted="false">"ترک صدا و تأخیر صدا"</string>
+    <string name="str_efd7e806a135" formatted="false">"زیرنویس و شخصی‌سازی"</string>
+    <string name="str_e0b84dc72b36" formatted="false">"تنظیم تصویر"</string>
+    <string name="str_1bf3c6326b04" formatted="false">"انتخاب ترک صدا"</string>
+    <string name="str_2b37dfc0871f" formatted="false">"مثبت یعنی صدا دیرتر از تصویر پخش شود؛ منفی یعنی صدا جلو بیفتد. هر قدم ۱۰۰ میلی‌ثانیه است."</string>
+    <string name="str_5be7f78380dc" formatted="false">"انتخاب زیرنویس داخلی"</string>
+    <string name="str_043cf4e16ef3" formatted="false">"بارگذاری زیرنویس خارجی"</string>
+    <string name="str_1537f51fc6ee" formatted="false">"ترکی از این نوع در فایل نیست"</string>
+    <string name="str_264f61d0e11d" formatted="false">"نامشخص"</string>
+    <string name="str_bf980077908b" formatted="false">"تکرار A-B فعال شد"</string>
+    <string name="str_9b4793f4e6d4" formatted="false">"نقطهٔ پایان باید بعد از شروع باشد"</string>
+    <string name="str_9a19690826f4" formatted="false">"تکرار A-B خاموش شد"</string>
+    <string name="str_5424f71d902b" formatted="false">"تایمر خواب خاموش شد"</string>
+    <string name="str_05d3156bb38e" formatted="false">"زیرنویس خارجی بارگذاری شد"</string>
+    <string name="str_fc0071f7d081" formatted="false">"خطا در پخش ویدیو"</string>
+    <string name="str_de4bfa71594e" formatted="false">"خطا در وارد کردن LUT"</string>
+    <string name="str_cadc7defb1bb" formatted="false">"افکت‌های تصویر روی این گوشی خطا دادن؛ برای این ویدیو خاموششون کردم تا پخش ادامه پیدا کنه"</string>
+    <string name="str_9c27dbdac2bc" formatted="false">"کنتراست"</string>
+    <string name="str_b2ca9e71c0ce" formatted="false">"اشباع رنگ"</string>
+    <string name="str_764d960e457f" formatted="false">"پالت رنگی LUT"</string>
+    <string name="str_5746e59ebe46" formatted="false">"فایل سفارشی (.cube)…"</string>
+    <string name="str_b4717057ed71" formatted="false">"هیچ پالت رنگی اعمال نمی‌شود."</string>
+    <string name="str_e1d9c0d128a0" formatted="false">"یک فایل .cube از گوشی انتخاب کن."</string>
+    <string name="str_a38d9df5a390" formatted="false">"پریست‌های Clipabay با مجوز CC0 (مالکیت عمومی) از clipabay.com/free-luts آمده‌اند؛ بقیهٔ پریست‌ها ساختهٔ خود برنامه‌اند."</string>
+    <string name="str_948eb59f90cc" formatted="false">"وارد کردن فایل LUT (.cube)"</string>
+    <string name="str_d36b52892409" formatted="false">"اعمال تغییرات تصویر"</string>
+    <string name="str_33ed1ca40bee" formatted="false">"اعمال و ذخیره شد ✓"</string>
+    <string name="str_508b96efef88" formatted="false">"تنظیمات تصویر اعمال شد"</string>
+    <string name="str_e30b2a80165e" formatted="false">"بازنشانی تنظیمات تصویر"</string>
+    <string name="str_6cc80695f567" formatted="false">"بازنشانی در پیش‌نمایش است؛ برای نهایی‌شدن دکمهٔ «اعمال» را بزن."</string>
+    <string name="str_4752e7ef775b" formatted="false">"پیش‌نمایش زنده است؛ برای ذخیره و اعمال نهایی دکمهٔ «اعمال» را بزن. اگه بدون اعمال ببندی، تغییرات برمی‌گردد."</string>
+    <string name="str_2e1297fb7ec1" formatted="false">"تغییرات ذخیره نشده‌اند؛ برای اعمال نهایی دکمهٔ «اعمال» را بزن."</string>
+    <string name="str_eff9849be838" formatted="false">"بازنشانی شد؛ برای نهایی‌شدن «اعمال» را بزن"</string>
+    <string name="str_544b4991b992" formatted="false">"از پک رایگان Clipabay با مجوز CC0 (مالکیت عمومی)"</string>
+    <string name="str_99218cf85a74" formatted="false">"سایه‌های سبزآبی و پوست گرم"</string>
+    <string name="str_509b1d53674b" formatted="false">"گرمای نگاتیو کلاسیک"</string>
+    <string name="str_5a069856dbb9" formatted="false">"آبی سرد شبانه"</string>
+    <string name="str_ce5b77f587ee" formatted="false">"مشکی‌های بلند و رنگ آرام"</string>
+    <string name="str_59f5c216b6e4" formatted="false">"اشباع و کنتراست بالا"</string>
+    <string name="str_ad415f051ff9" formatted="false">"تک‌رنگ تمیز"</string>
+    <string name="str_6e5b628ff93c" formatted="false">"نور طلایی غروب"</string>
+    <string name="str_7f8a13ac1270" formatted="false">"سبز عمیق جنگلی"</string>
+    <string name="str_2f204c6d1933" formatted="false">"کنتراست بالا، سایهٔ سبزآبی، پوست نارنجی"</string>
+    <string name="str_a88d029b760d" formatted="false">"سیاه‌وسفید پرکنتراست با سایهٔ عمیق"</string>
+    <string name="str_7d5d063f668b" formatted="false">"سپیا و غبار صحرا"</string>
+    <string name="str_852554aae8b0" formatted="false">"سرخابی و فیروزه‌ای نئونی"</string>
+    <string name="str_28684c70dd4e" formatted="false">"رنگ‌های نرم و روشن فیلم مستقل"</string>
+    <string name="str_59ab6dcafb02" formatted="false">"کم‌اشباع و پرکنتراست، حس فیلم جنگی"</string>
+    <string name="str_01e8c4e52676" formatted="false">"گرم، محو و نوستالژیک"</string>
+    <string name="str_362e8453f723" formatted="false">"سبز بیمار و سایهٔ سنگین"</string>
+    <string name="str_c93c7e15e01e" formatted="false">"نرم، صورتی و گرم"</string>
+    <string name="str_da514ed8a7f7" formatted="false">"آبی سرد و فلزی آینده"</string>
+    <string name="str_3e0765e6a184" formatted="false">"شن داغ و آسمان سوخته"</string>
+    <string name="str_cdc11904607b" formatted="false">"آبی ـ سبز عمیق با قرمز کم"</string>
+    <string name="str_419aa170da13" formatted="false">"فایل خوانده نشد"</string>
+    <string name="str_a0bb13461ffa" formatted="false">"فایل"</string>
+    <string name="str_65affa0b9928" formatted="false">"فایل LUT یک‌بعدی ناقص است"</string>
+    <string name="str_65ecb0ba8460" formatted="false">"قالب LUT شناخته نشد (LUT_3D_SIZE یا LUT_1D_SIZE پیدا نشد)"</string>
+    <string name="str_b67b4f490560" formatted="false">"به Vibe Player خوش آمدی"</string>
+    <string name="str_b59765fb97f2" formatted="false">"زبان برنامه را انتخاب کن"</string>
+    <string name="str_0254156de337" formatted="false">"حالت شب یا روز؟"</string>
+    <string name="str_9e38bddab406" formatted="false">"پالت رنگی مورد علاقه‌ات"</string>
+    <string name="str_a785194d8d56" formatted="false">"شروع کن"</string>
+    <string name="str_20e034c3ee24" formatted="false">"ادامه"</string>
+    <string name="str_74faed9321f7" formatted="false">"قبلی"</string>
+    <string name="str_6bcecb47a0bf" formatted="false">"مدیریت ویدیو"</string>
+    <string name="str_312d5ad72f5e" formatted="false">"اطلاعات"</string>
+    <string name="str_dbf4538cb564" formatted="false">"تغییر نام"</string>
+    <string name="str_f7bd3d36e04a" formatted="false">"گاوصندوق"</string>
+    <string name="str_3b9854e1bb2b" formatted="false">"حذف"</string>
+    <string name="str_d5dd64e5e2bc" formatted="false">"کپی مسیر"</string>
+    <string name="str_d16fcc324608" formatted="false">"گاوصندوق ویدیوهای مخفی"</string>
+    <string name="str_34263a88cf28" formatted="false">"اطلاعات فایل"</string>
+    <string name="str_78d436d9b224" formatted="false">"نام فایل"</string>
+    <string name="str_361e11301d57" formatted="false">"مسیر"</string>
+    <string name="str_31414a116fa2" formatted="false">"حجم"</string>
+    <string name="str_fee7ec99a813" formatted="false">"مدت"</string>
+    <string name="str_06cdbe24dd4f" formatted="false">"رزولوشن"</string>
+    <string name="str_b88dd1746816" formatted="false">"نرخ فریم"</string>
+    <string name="str_50e86d7c08e8" formatted="false">"کدک ویدیو"</string>
+    <string name="str_c2298c276cb2" formatted="false">"بیت‌ریت"</string>
+    <string name="str_ec0d98a1713e" formatted="false">"قالب"</string>
+    <string name="str_88d8e53b8e5f" formatted="false">"تاریخ افزودن"</string>
+    <string name="str_0c71c8aeb92b" formatted="false">"آخرین تغییر"</string>
+    <string name="str_481d144055ab" formatted="false">"کپی مسیر فایل"</string>
+    <string name="str_aa8071e9daf9" formatted="false">"مسیر فایل کپی شد"</string>
+    <string name="str_d6d9582494e7" formatted="false">"کپی مسیر ناموفق بود"</string>
+    <string name="str_ed0380662f2b" formatted="false">"در حال خواندن اطلاعات فایل…"</string>
+    <string name="str_1ccab4c90c0f" formatted="false">"تغییر نام ویدیو"</string>
+    <string name="str_5ba53cb72a05" formatted="false">"نام جدید"</string>
+    <string name="str_1677d49692d6" formatted="false">"نام جدید درست نیست"</string>
+    <string name="str_ec50ede85169" formatted="false">"فایلی با این نام در همین پوشه هست"</string>
+    <string name="str_90bc02376438" formatted="false">"نام ویدیو عوض شد"</string>
+    <string name="str_d0539ea783e8" formatted="false">"تغییر نام ناموفق بود"</string>
+    <string name="str_4cb078d2c41f" formatted="false">"حذف ویدیو"</string>
+    <string name="str_961998432784" formatted="false">"این ویدیو حذف شود؟"</string>
+    <string name="str_1b718f98a9e7" formatted="false">"انتقال به سطل زباله"</string>
+    <string name="str_b4cf1b97c42a" formatted="false">"تا ۳۰ روز قابل برگشت"</string>
+    <string name="str_c19c098025b1" formatted="false">"حذف همیشگی"</string>
+    <string name="str_44416c25648e" formatted="false">"قابل برگشت نیست"</string>
+    <string name="str_dd25c13e80a4" formatted="false">"حذف همیشگی قابل برگشت نیست. مطمئنی؟"</string>
+    <string name="str_aad9637178d3" formatted="false">"بله، همیشگی حذف کن"</string>
+    <string name="str_71d010d84fd9" formatted="false">"به سطل زباله منتقل شد؛ تا ۳۰ روز قابل برگشته"</string>
+    <string name="str_94c774d88afe" formatted="false">"حذف شد"</string>
+    <string name="str_39c946fb1c7c" formatted="false">"حذف ناموفق بود"</string>
+    <string name="str_c9cfcc1fa1a6" formatted="false">"لغو شد"</string>
+    <string name="str_3b6096a27fb2" formatted="false">"مسیر فایل"</string>
+    <string name="str_887b7850a6e3" formatted="false">"انتقال به گاوصندوق"</string>
+    <string name="str_9805cca6f7e3" formatted="false">"انتقال به گاوصندوق ناموفق بود"</string>
+    <string name="str_d15ed390353e" formatted="false">"در حال رمزنگاری و انتقال به گاوصندوق…"</string>
+    <string name="str_ce09432622a7" formatted="false">"اول گاوصندوق را بساز و PIN تعیین کن؛ بعد برگرد و دوباره «گاوصندوق» را بزن"</string>
+    <string name="str_83474aa8d8ee" formatted="false">"اول گاوصندوق را با PIN باز کن؛ بعد برگرد و دوباره «گاوصندوق» را بزن"</string>
+    <string name="str_ff0ae3eefe24" formatted="false">"ویدیوها رمزنگاری و به گاوصندوق منتقل شدند. فایل‌های اصلی از گالری حذف شوند؟"</string>
+    <string name="str_dede223589cb" formatted="false">"بله، اصلی‌ها حذف شوند"</string>
+    <string name="str_e9a637b8ad9d" formatted="false">"نه، نگهشان دار"</string>
+    <string name="str_4f4f74d13ec2" formatted="false">"به گاوصندوق منتقل شد"</string>
+    <string name="str_b31dd9dc6318" formatted="false">"افزودن ویدیو"</string>
+    <string name="str_c8d2a1fb193a" formatted="false">"انصراف"</string>
+    <string name="str_617d15695de9" formatted="false">"اگه پین رو فراموش کنی، ویدیوهای گاوصندوق برای همیشه از دست می‌رن و هیچ راه بازیابی‌ای نیست."</string>
+    <string name="str_43a7d052091c" formatted="false">"این ویدیو برای همیشه از گاوصندوق حذف می‌شود و قابل برگشت نیست."</string>
+    <string name="str_a599ae658638" formatted="false">"با «افزودن ویدیو» یک ویدیو انتخاب کن تا رمزنگاری‌شده اینجا نگه داشته شود."</string>
+    <string name="str_0e8f146dc9c1" formatted="false">"باز کردن گاوصندوق"</string>
+    <string name="str_79dfd1097388" formatted="false">"بازکردن فایل گالری ناموفق بود"</string>
+    <string name="str_2907e35c1dd2" formatted="false">"به گاوصندوق اضافه شد"</string>
+    <string name="str_fab2a3901fcb" formatted="false">"تغییر پین"</string>
+    <string name="str_a43ed663e027" formatted="false">"تلاش ناموفق"</string>
+    <string name="str_174ec2275f67" formatted="false">"تکرار پین جدید"</string>
+    <string name="str_34a3f900ed92" formatted="false">"حذف از گاوصندوق"</string>
+    <string name="str_a0f1b9413a18" formatted="false">"حذف شود؟"</string>
+    <string name="str_9a8fff56bbeb" formatted="false">"خروجی به گالری"</string>
+    <string name="str_f65347b64063" formatted="false">"خطا در افزودن ویدیو"</string>
+    <string name="str_cb7622491d49" formatted="false">"خطا در حذف"</string>
+    <string name="str_f71fa1ee0638" formatted="false">"خطا در خروجی گرفتن"</string>
+    <string name="str_0a8bcf41be33" formatted="false">"خطا در گاوصندوق"</string>
+    <string name="str_733e2a34eff9" formatted="false">"خواندن فهرست گاوصندوق ناموفق بود"</string>
+    <string name="str_594fd3f74b3c" formatted="false">"در حال افزودن به گاوصندوق…"</string>
+    <string name="str_906d4af4362e" formatted="false">"در حال خروجی گرفتن…"</string>
+    <string name="str_7d773bca337b" formatted="false">"در گالری ذخیره شد: Movies/VibePlayer"</string>
+    <string name="str_e4ff87b3b66a" formatted="false">"ذخیرهٔ پین جدید"</string>
+    <string name="str_4b7fa8baecc2" formatted="false">"ساختن فایل در گالری ناموفق بود"</string>
+    <string name="str_234dba5645a8" formatted="false">"ساختن گاوصندوق"</string>
+    <string name="str_5b89ebc10e94" formatted="false">"قفل کردن"</string>
+    <string name="str_c6ecc61a2e4a" formatted="false">"ویدیو رمزنگاری می‌شود؛ برنامه را نبند."</string>
+    <string name="str_6fed588d8fe5" formatted="false">"ویدیو رمزگشایی و در گالری ذخیره می‌شود."</string>
+    <string name="str_58e0211914d7" formatted="false">"ویدیوها با رمزنگاری AES-256 داخل خود برنامه نگه داشته می‌شن و در گالری دیده نمی‌شن."</string>
+    <string name="str_8be21f8795bd" formatted="false">"ویدیوهای پنهان و رمزنگاری‌شده"</string>
+    <string name="str_43f3106cd36b" formatted="false">"پین اشتباه است"</string>
+    <string name="str_25144ad7c368" formatted="false">"پین باید حداقل ۶ رقم باشد"</string>
+    <string name="str_532acc356840" formatted="false">"پین جدید (حداقل ۶ رقم)"</string>
+    <string name="str_b06aeb04856b" formatted="false">"پین را دوباره وارد کن"</string>
+    <string name="str_da0c6e9c5e61" formatted="false">"پین عوض شد"</string>
+    <string name="str_298870e3072c" formatted="false">"پین فعلی"</string>
+    <string name="str_85d6ab1811b5" formatted="false">"پین فعلی اشتباه است"</string>
+    <string name="str_c83ac943eaa8" formatted="false">"پین گاوصندوق را وارد کن"</string>
+    <string name="str_d2a22d1bcda8" formatted="false">"پین‌ها یکی نیستن؛ از اول وارد کن"</string>
+    <string name="str_61fc1e5620a1" formatted="false">"گاوصندوق خالی است"</string>
+    <string name="str_af9066833f31" formatted="false">"گاوصندوق ساخته شد"</string>
+    <string name="str_867ee2c66565" formatted="false">"گاوصندوق موقتاً قفل است؛ %d ثانیه صبر کن"</string>
+    <string name="str_26df5e6e7117" formatted="false">"گاوصندوق ویدیوها"</string>
+    <string name="str_1b6ffb92b6fc" formatted="false">"یک پین حداقل ۶ رقمی انتخاب کن"</string>
+    <string name="str_8a860c64fab1" formatted="false">"شارپنینگ AMD CAS"</string>
+    <string name="str_080d4b6c6da7" formatted="false">"جزئیات ویدیوهای کم‌کیفیت و فشرده را بدون هالهٔ دور لبه‌ها تیزتر می‌کند."</string>
+    <string name="str_f28a244abd75" formatted="false">"دیکدر ویدیو"</string>
+    <string name="str_29601111d81e" formatted="false">"سخت‌افزاری (HW)"</string>
+    <string name="str_30d61d2a0721" formatted="false">"نرم‌افزاری (SW)"</string>
+    <string name="str_664d6296504c" formatted="false">"سخت‌افزاری (HW) — سریع و کم‌مصرف"</string>
+    <string name="str_fdd76c0b4b17" formatted="false">"نرم‌افزاری (SW) — FFmpeg، برای فرمت‌های خاص"</string>
+    <string name="str_fbb0095d4cca" formatted="false">"دیکدر سخت‌افزاری (HW) فعال شد"</string>
+    <string name="str_a0daf2b15649" formatted="false">"دیکدر نرم‌افزاری (SW) فعال شد"</string>
+    <string name="str_284a40f1e617" formatted="false">"دیکدر سخت‌افزاری از قبل فعال است"</string>
+    <string name="str_19ec4513007e" formatted="false">"دیکدر نرم‌افزاری از قبل فعال است"</string>
+    <string name="str_cde4df224e99" formatted="false">"موسیقی"</string>
+    <string name="str_576476d422ac" formatted="false">"آزمایشی"</string>
+    <string name="str_21d23cf87f3c" formatted="false">"کتابخانهٔ موسیقی گوشی تو"</string>
+    <string name="str_dbfa56e4d96d" formatted="false">"جست‌وجو در موسیقی…"</string>
+    <string name="str_63d7ea112d9a" formatted="false">"آهنگ‌ها"</string>
+    <string name="str_83c00c468828" formatted="false">"علاقه‌مندی‌ها"</string>
+    <string name="str_201862a6b7b2" formatted="false">"آلبوم‌ها"</string>
+    <string name="str_8b8f83687d45" formatted="false">"هنرمندان"</string>
+    <string name="str_0d2b41caf99b" formatted="false">"پلی‌لیست‌ها"</string>
+    <string name="str_6499798673be" formatted="false">"بدون عنوان"</string>
+    <string name="str_6dfc3c8ccb4a" formatted="false">"هنرمند ناشناس"</string>
+    <string name="str_2d30eae6aef7" formatted="false">"آلبوم ناشناس"</string>
+    <string name="str_135a4e706401" formatted="false">"دسترسی به موسیقی داده نشد؛ از تنظیمات گوشی اجازهٔ فایل‌های صوتی را بده."</string>
+    <string name="str_8bc795b357e5" formatted="false">"هنوز آهنگی را به علاقه‌مندی‌ها اضافه نکرده‌ای؛ روی قلب کنار آهنگ بزن."</string>
+    <string name="str_637d81596287" formatted="false">"هنوز پلی‌لیستی نساخته‌ای؛ از منوی هر آهنگ «افزودن به پلی‌لیست» را بزن."</string>
+    <string name="str_1961120bcad2" formatted="false">"آهنگی روی گوشی پیدا نشد."</string>
+    <string name="str_2a112e9a932a" formatted="false">"این پلی‌لیست خالی است"</string>
+    <string name="str_1f0f821b6e03" formatted="false">"پخش بعدی"</string>
+    <string name="str_72b9db8553f8" formatted="false">"افزودن به صف پخش"</string>
+    <string name="str_88a1f3c37907" formatted="false">"حذف از علاقه‌مندی‌ها"</string>
+    <string name="str_5c82aa8b37f0" formatted="false">"افزودن به علاقه‌مندی‌ها"</string>
+    <string name="str_8b4f9947898d" formatted="false">"افزودن به پلی‌لیست"</string>
+    <string name="str_c40cdc42b9e4" formatted="false">"حذف از این پلی‌لیست"</string>
+    <string name="str_934a09f7a33e" formatted="false">"به‌عنوان آهنگ بعدی گذاشته شد"</string>
+    <string name="str_d423159048e9" formatted="false">"به صف پخش اضافه شد"</string>
+    <string name="str_22830418acc4" formatted="false">"به پلی‌لیست اضافه شد"</string>
+    <string name="str_1a142131b0e6" formatted="false">"پلی‌لیست تازه…"</string>
+    <string name="str_8b7df394edce" formatted="false">"نام پلی‌لیست"</string>
+    <string name="str_4fabca0725d8" formatted="false">"ساختن پلی‌لیست"</string>
+    <string name="str_cf20ea420992" formatted="false">"نام پلی‌لیست را وارد کن"</string>
+    <string name="str_840ba2fdaf0f" formatted="false">"پلی‌لیست ساخته شد"</string>
+    <string name="str_94781d2e50f5" formatted="false">"پلی‌لیست تازه"</string>
+    <string name="str_8e17cccb7564" formatted="false">"پخش پلی‌لیست"</string>
+    <string name="str_fed607875dc3" formatted="false">"تغییر نام پلی‌لیست"</string>
+    <string name="str_f370d5cb703f" formatted="false">"حذف پلی‌لیست"</string>
+    <string name="str_310f39148a2a" formatted="false">"پلی‌لیست حذف شد"</string>
+    <string name="str_c641613da905" formatted="false">"مرتب‌سازی آهنگ‌ها"</string>
+    <string name="str_ca9700348cc8" formatted="false">"عنوان"</string>
+    <string name="str_fa7d27f893ca" formatted="false">"هنرمند"</string>
+    <string name="str_b9699f9b7723" formatted="false">"آلبوم"</string>
+    <string name="str_90efdec324e0" formatted="false">"تازه‌ترین‌ها"</string>
+    <string name="str_7f9486e57c62" formatted="false">"طولانی‌ترین‌ها"</string>
+    <string name="str_c1903c413b94" formatted="false">"صف پخش"</string>
+    <string name="str_a025b3a76912" formatted="false">"متن ترانه"</string>
+    <string name="str_19688e9f1322" formatted="false">"اکولایزر"</string>
+    <string name="str_dbbeb97efb34" formatted="false">"سرعت"</string>
+    <string name="str_eee1047c6466" formatted="false">"متن ترانه‌ای کنار این فایل پیدا نشد؛ فایل .lrc هم‌نام آهنگ را کنارش بگذار."</string>
+    <string name="str_20f20ac20a28" formatted="false">"تکرار همهٔ صف روشن شد"</string>
+    <string name="str_d7bbdfd4dfee" formatted="false">"تکرار همین آهنگ روشن شد"</string>
+    <string name="str_45fa3260ab5b" formatted="false">"تکرار خاموش شد"</string>
+    <string name="str_b2d44caa5a22" formatted="false">"تایمر خواب تنظیم شد"</string>
+    <string name="str_d1209a42aa4e" formatted="false">"خاموش‌کردن تایمر خواب"</string>
+    <string name="str_fa394cce8e5f" formatted="false">"سرعت پخش موسیقی"</string>
+    <string name="str_2a754d8640bf" formatted="false">"اکولایزر روی این گوشی در دسترس نیست؛ اول یک آهنگ پخش کن و دوباره امتحان کن."</string>
+    <string name="str_a0ea71521f0f" formatted="false">"پیش‌تنظیم‌ها"</string>
+    <string name="str_15cab380ffe5" formatted="false">"موزیک‌پلیر آزمایشی"</string>
+    <string name="str_543414eb0496" formatted="false">"موزیک‌پلیر آزمایشی (Experimental)"</string>
+    <string name="str_421398ccc269" formatted="false">"یک موزیک‌پلیر آزمایشی به برنامه اضافه شده: کتابخانهٔ آهنگ‌ها، آلبوم و هنرمند، پلی‌لیست و علاقه‌مندی، پخش در پس‌زمینه و متن ترانه. اگر خوشت نیامد، از تنظیمات بخش «موسیقی» کامل خاموشش کن تا همهٔ نشانه‌هایش پاک شود."</string>
+    <string name="str_147482001786" formatted="false">"فعال‌کردن موسیقی"</string>
+    <string name="str_cfdf0ac9b71a" formatted="false">"فعلاً نه"</string>
+    <string name="str_308161063cc9" formatted="false">"این قابلیت آزمایشی (Experimental) است. با خاموش‌کردنش همهٔ نشانه‌های موسیقی از برنامه پاک می‌شود و برنامه به حالت قبل برمی‌گردد؛ پلی‌لیست‌ها و علاقه‌مندی‌ها نگه داشته می‌شوند تا اگر دوباره روشنش کردی سر جایشان باشند."</string>
+    <string name="str_822d4d57a1e1" formatted="false">"فعال‌کردن موزیک‌پلیر"</string>
+    <string name="str_75cd0ac4e3ea" formatted="false">"بازکردن کتابخانهٔ موسیقی"</string>
+    <string name="str_aaf751da4d25" formatted="false">"داده‌های موسیقی"</string>
+    <string name="str_6b4773e8b624" formatted="false">"حذف داده‌های موسیقی"</string>
+    <string name="str_a9de3134e019" formatted="false">"پلی‌لیست‌ها، علاقه‌مندی‌ها و سابقهٔ پخش موسیقی پاک می‌شوند. خود فایل‌های آهنگ روی گوشی دست نمی‌خورند. ادامه می‌دهی؟"</string>
+    <string name="str_343d01bcae84" formatted="false">"حذف کن"</string>
+    <string name="str_4963f08afeb3" formatted="false">"داده‌های موسیقی حذف شدند"</string>
+    <string name="str_75a528bfc200" formatted="false">"حذف داده‌ها فقط پلی‌لیست و علاقه‌مندی و سابقهٔ پخش را پاک می‌کند؛ فایل‌های آهنگ روی گوشی می‌مانند."</string>
+    <string name="str_71ee47f227cd" formatted="false">"چینش موسیقی: دو ستونه"</string>
+    <string name="str_b203efb330c5" formatted="false">"چینش موسیقی: لیست"</string>
+    <string name="str_8cc82346f41b" formatted="false">"حرکت و انیمیشن"</string>
+    <string name="str_428b3b68e74b" formatted="false">"انیمیشن‌های رابط کاربری"</string>
+    <string name="str_4d44c35eefc0" formatted="false">"گذار نرم منوها، زبانه‌ها، دکمه‌ها و تعویض آهنگ. خاموش‌کردنش همهٔ انیمیشن‌ها را فوری می‌کند."</string>
+    <string name="str_436bd2956dd1" formatted="false">"سبک رابط کاربری"</string>
+    <string name="str_85b4e2382743" formatted="false">"WinUI 3 پیش‌فرض است؛ Pixel UI گرد و تونال و Liquid Glass شیشه‌ای و شناور است. پالت و حالت شب/روز روی هر سه کار می‌کنند."</string>
+    <string name="str_24bab7c19d37" formatted="false">"دانلود"</string>
+    <string name="str_5075c07352c9" formatted="false">"دانلود فایل"</string>
+    <string name="str_9135e1e89549" formatted="false">"دانلودها"</string>
+    <string name="str_f367c0d9d740" formatted="false">"در حال بررسی لینک…"</string>
+    <string name="str_0eb59ab2d23f" formatted="false">"دانلود ممکن نیست"</string>
+    <string name="str_083d7ca7ddda" formatted="false">"دانلود جریان‌های HLS و DASH ممکن نیست؛ فقط لینک مستقیم فایل (MP4/WebM/MKV و صوتی) دانلود می‌شود."</string>
+    <string name="str_097956ccc613" formatted="false">"حجم فایل"</string>
+    <string name="str_6e4d36cc5a0e" formatted="false">"نامعلوم"</string>
+    <string name="str_424cec121cd1" formatted="false">"اتصال هم‌زمان"</string>
+    <string name="str_92e53ad04984" formatted="false">"پوشهٔ دانلود"</string>
+    <string name="str_83a5d9c45714" formatted="false">"حافظهٔ آزاد گوشی از حجم فایل کمتر است؛ ممکن است دانلود کامل نشود."</string>
+    <string name="str_86d51aa4e4e4" formatted="false">"شروع دانلود"</string>
+    <string name="str_b42cf115eb6b" formatted="false">"دانلود شروع شد"</string>
+    <string name="str_89373f42bbce" formatted="false">"در حال دانلود"</string>
+    <string name="str_401289bc73fc" formatted="false">"مکث‌شده"</string>
+    <string name="str_6f126e2474cc" formatted="false">"تمام‌شده"</string>
+    <string name="str_d904fc219be3" formatted="false">"ناموفق"</string>
+    <string name="str_600f620b9342" formatted="false">"لغوشده"</string>
+    <string name="str_247a06b3cbee" formatted="false">"در صف"</string>
+    <string name="str_d6e26001d5db" formatted="false">"مکث"</string>
+    <string name="str_f7c41ff9d422" formatted="false">"لغو"</string>
+    <string name="str_2f76e7a1b6e9" formatted="false">"پخش فایل"</string>
+    <string name="str_a489d0c1d979" formatted="false">"حذف دانلود"</string>
+    <string name="str_1d1132ee8063" formatted="false">"حذف از فهرست"</string>
+    <string name="str_6604d3a3ed79" formatted="false">"حذف فایل هم"</string>
+    <string name="str_965faf82faa2" formatted="false">"بازکردن پوشهٔ دانلود"</string>
+    <string name="str_b415d5fac139" formatted="false">"پوشه باز نشد"</string>
+    <string name="str_095a21be9d39" formatted="false">"تعداد اتصال دانلود"</string>
+    <string name="str_4d9f79484e1e" formatted="false">"پوشهٔ دانلود ذخیره شد"</string>
+    <string name="str_3ca2e088e234" formatted="false">"بازگردانی پوشهٔ پیش‌فرض دانلود"</string>
+    <string name="str_e9efed2048c3" formatted="false">"دانلود فایل مستقیم استریم با چند اتصال هم‌زمان مثل IDM انجام می‌شود؛ اگر سرور دانلود چندبخشی را پشتیبانی نکند یا فایل کوچک باشد، خودکار تک‌رشته‌ای دانلود می‌شود. دانلود در پس‌زمینه با اعلان ادامه پیدا می‌کند و مکث/ادامه دارد."</string>
+    <string name="str_6c43d11e1ac4" formatted="false">"بافر، هدر، User-Agent، دانلود و تاریخچه"</string>
+    <string name="str_0d86d52e82f5" formatted="false">"دانلود در حال انجام است"</string>
+    <string name="str_f7f0e5db5eeb" formatted="false">"ارسال خودکار لاگ"</string>
+    <string name="str_74137cdf5b41" formatted="false">"ارسال آنلاین لاگ"</string>
+    <string name="str_ef00ba52c678" formatted="false">"همین حالا"</string>
+    <string name="str_aa3c372c04ba" formatted="false">"در حال ارسال لاگ…"</string>
+    <string name="str_682869c94052" formatted="false">"لاگ آنلاین ارسال شد"</string>
+    <string name="str_2512904ad6b4" formatted="false">"ارسال آنلاین لاگ ناموفق بود"</string>
+    <string name="str_5308c627063b" formatted="false">"با روشن‌کردن ارسال خودکار، بعد از کرش در اجرای بعدی فقط لاگ فنی برنامه به سرور رلهٔ پیش‌فرض (Cloudflare Worker) فرستاده می‌شود."</string>
+    <string name="str_7780450e5704" formatted="false">"فقط لاگ فنی برنامه (نسخه، دستگاه و رویدادهای داخلی) به سرور رلهٔ پیش‌فرض فرستاده می‌شود؛ فایل‌های تو فرستاده نمی‌شوند."</string>
+    <string name="str_f910f3eee6bb" formatted="false">"ارسال"</string>
+    <string name="str_abb8d1d45c1c" formatted="false">"دستیار هوش مصنوعی"</string>
+    <string name="str_e27b2eb68e54" formatted="false">"چت و اطلاعات فیلم با کلید خودت"</string>
+    <string name="str_6bc92e1e5a8a" formatted="false">"ارائه‌دهنده"</string>
+    <string name="str_6c0f8ce4817b" formatted="false">"سرویس سفارشی"</string>
+    <string name="str_7b20355222b3" formatted="false">"کلید و مدل"</string>
+    <string name="str_2059b2aa6825" formatted="false">"کلید API"</string>
+    <string name="str_d5e5ba045063" formatted="false">"ذخیره شده"</string>
+    <string name="str_c303d77b3a66" formatted="false">"وارد نشده"</string>
+    <string name="str_48073d311145" formatted="false">"کلید API را اینجا وارد کن"</string>
+    <string name="str_648f41a535f5" formatted="false">"کلید خالی است"</string>
+    <string name="str_3716eb86b3da" formatted="false">"کلید ذخیره شد"</string>
+    <string name="str_51e5792e3f87" formatted="false">"حذف کلید API"</string>
+    <string name="str_c6ce70a1c7dc" formatted="false">"کلید ذخیره‌شده از گوشی پاک می‌شود و دستیار تا ورود کلید تازه کار نمی‌کند. ادامه می‌دهی؟"</string>
+    <string name="str_b1ccfdf5d38e" formatted="false">"کلید حذف شد"</string>
+    <string name="str_cd67b6bb4908" formatted="false">"نام مدل"</string>
+    <string name="str_e544ccfd72f4" formatted="false">"خالی بگذار تا مدل پیش‌فرض استفاده شود"</string>
+    <string name="str_0093e8b57aae" formatted="false">"آدرس پایهٔ سرویس"</string>
+    <string name="str_754421a39c6b" formatted="false">"مثل https://api.example.com/v1"</string>
+    <string name="str_2d377ad9461b" formatted="false">"تست اتصال"</string>
+    <string name="str_3163af5a7785" formatted="false">"اول کلید را وارد کن"</string>
+    <string name="str_ef0eb5adfb5a" formatted="false">"در حال تست اتصال…"</string>
+    <string name="str_0ff7440f0fa6" formatted="false">"اتصال دستیار برقرار است"</string>
+    <string name="str_8d35ec3db638" formatted="false">"چت با دستیار"</string>
+    <string name="str_bfaeb6e02ea2" formatted="false">"بازکردن چت دستیار"</string>
+    <string name="str_879d722b875b" formatted="false">"کلید فقط رمزنگاری‌شده روی همین گوشی می‌ماند و فقط به همان ارائه‌دهنده فرستاده می‌شود؛ هیچ کلیدی داخل برنامه نیست. هزینهٔ مصرف با کلید خودت است."</string>
+    <string name="str_59097054758a" formatted="false">"کلید رایگان Gemini را از aistudio.google.com/apikey بگیر. در پلیر هم دکمهٔ AI در نوار بالا اطلاعات فیلم در حال پخش و باکس پرسش را می‌آورد."</string>
+    <string name="str_5c5b89d0f30d" formatted="false">"گرفتن کلید رایگان Gemini"</string>
+    <string name="str_bc643846fcc7" formatted="false">"مرورگر باز نشد"</string>
+    <string name="str_4faf8b69e8ce" formatted="false">"پاک‌کردن چت"</string>
+    <string name="str_224e9c8bf440" formatted="false">"اول کلید API خودت را وارد کن"</string>
+    <string name="str_947b9371e39a" formatted="false">"دستیار با کلید خودت کار می‌کند و کلید فقط رمزنگاری‌شده روی همین گوشی می‌ماند. کلید رایگان Gemini را از aistudio.google.com/apikey بگیر و در تنظیمات دستیار وارد کن."</string>
+    <string name="str_3d275898426c" formatted="false">"تنظیمات دستیار"</string>
+    <string name="str_87afeee4fda7" formatted="false">"گرفتن کلید رایگان"</string>
+    <string name="str_025de3eadf33" formatted="false">"سلام! دربارهٔ فیلم‌ها، موسیقی یا خود برنامه از من بپرس."</string>
+    <string name="str_59b92f0d6440" formatted="false">"پیامت را بنویس…"</string>
+    <string name="str_ba4ae75e81c5" formatted="false">"چت پاک شد"</string>
+    <string name="str_16e55b338d48" formatted="false">"در حال نوشتن…"</string>
+    <string name="str_9470ee9bb5d7" formatted="false">"کلید API معتبر نیست یا مدل/آدرس سرویس درست نیست؛ در تنظیمات دستیار بررسی کن."</string>
+    <string name="str_f940911def6d" formatted="false">"سهمیه یا محدودیت نرخ ارائه‌دهنده تمام شده؛ کمی بعد دوباره تلاش کن."</string>
+    <string name="str_56edece2e0b3" formatted="false">"سرور ارائه‌دهنده خطا داد؛ کمی بعد دوباره تلاش کن."</string>
+    <string name="str_73eec51501d8" formatted="false">"پاسخ خالی از دستیار رسید؛ دوباره تلاش کن."</string>
+    <string name="str_e85c231484b9" formatted="false">"ارتباط با دستیار برقرار نشد؛ اینترنت را بررسی کن."</string>
+    <string name="str_c9f937c2db2f" formatted="false">"در حال شناسایی فیلم…"</string>
+    <string name="str_16d2263e8e47" formatted="false">"پرسش تو:"</string>
+    <string name="str_97f28fabb67e" formatted="false">"دربارهٔ این فیلم بپرس…"</string>
+    <string name="str_85477076de51" formatted="false">"برای اطلاعات فیلم اول کلید API خودت را در تنظیمات دستیار وارد کن. کلید رایگان Gemini از aistudio.google.com/apikey گرفته می‌شود و فقط رمزنگاری‌شده روی گوشی تو می‌ماند."</string>
+    <string name="str_e573fc286f05" formatted="false">"مدل"</string>
+    <string name="str_25fa1319647a" formatted="false">"انتخاب مدل"</string>
+    <string name="str_6b7a19c3785e" formatted="false">"جست‌وجوی مدل…"</string>
+    <string name="str_517a52e15745" formatted="false">"به‌روزرسانی فهرست مدل‌ها"</string>
+    <string name="str_00ea71e18baa" formatted="false">"در حال گرفتن فهرست مدل‌ها…"</string>
+    <string name="str_29bab9d90051" formatted="false">"فهرست مدل‌ها به‌روز شد"</string>
+    <string name="str_ba477748fff5" formatted="false">"هنوز فهرست مدلی گرفته نشده؛ اول کلید را وارد و «به‌روزرسانی فهرست مدل‌ها» را بزن."</string>
+    <string name="str_65a0af736149" formatted="false">"مدلی با این جست‌وجو پیدا نشد."</string>
+    <string name="str_a347efe44555" formatted="false">"ورود دستی نام مدل"</string>
+    <string name="str_f40933fe7c75" formatted="false">"گرفتن کلید Meta (Muse)"</string>
+    <string name="str_4dada7cd12" formatted="false">"گردآوری منتخب"</string>
+    <string name="str_bd79fc769f" formatted="false">"آلبوم برگزیده"</string>
+    <string name="str_3495418474" formatted="false">"برای دیدن آلبوم‌های بیشتر بکشید"</string>
+    <string name="str_840d25f311" formatted="false">"باز کردن مینی‌پلیر"</string>
+    <string name="str_4c463b5ae0" formatted="false">"بستن مینی‌پلیر"</string>
+    <string name="str_2a0323c19f" formatted="false">"پخش آلبوم"</string>
+    <string name="str_fcfb1252a7" formatted="false">"افزودن آلبوم به علاقه‌مندی‌ها"</string>
+    <string name="str_b6b5e7424f" formatted="false">"حذف آلبوم از علاقه‌مندی‌ها"</string>
+    <string name="str_ebb41377dd2e" formatted="false">"پخش‌کنندهٔ شخصی تو برای فیلم و موسیقی. چند گام کوتاه با هم برنامه را همان‌طور که دوست داری تنظیم می‌کنیم؛ همهٔ انتخاب‌ها بعداً در تنظیمات قابل تغییرند."</string>
+    <string name="str_4299c14f4f7d" formatted="false">"ظاهر برنامه را انتخاب کن"</string>
+    <string name="str_8dbe919bbbbe" formatted="false">"حالت روشن یا تیره، پالت رنگی و سبک رابط؛ هر انتخابی همین لحظه روی همین صفحه پیش‌نمایش داده می‌شود."</string>
+    <string name="str_a23713a6f367" formatted="false">"پالت رنگی"</string>
+    <string name="str_a60bcdd54d07" formatted="false">"دسترسی به حافظه"</string>
+    <string name="str_db3d80c5385d" formatted="false">"برای اینکه ویدیوها و آهنگ‌های روی گوشی‌ات در کتابخانهٔ برنامه پیدا شوند، Vibe Player به اجازهٔ خواندن فایل‌های رسانه‌ای نیاز دارد. فایل‌ها روی خود گوشی می‌مانند و جایی فرستاده نمی‌شوند."</string>
+    <string name="str_59c6c299a29a" formatted="false">"دسترسی داده شده است"</string>
+    <string name="str_08ff11d5cba1" formatted="false">"دسترسی رد شده است؛ از تنظیمات گوشی می‌توانی آن را فعال کنی"</string>
+    <string name="str_22ca7105d22a" formatted="false">"دسترسی هنوز داده نشده است"</string>
+    <string name="str_a07a229e792d" formatted="false">"هنوز اجازه‌ای خواسته نشده است"</string>
+    <string name="str_d51b8c48d496" formatted="false">"دادن اجازهٔ دسترسی"</string>
+    <string name="str_22ee8d67462a" formatted="false">"بدون اجازه هم می‌توانی ادامه بدهی و بعداً هر وقت خواستی از تنظیمات گوشی فعالش کنی؛ فقط کتابخانه خالی می‌ماند."</string>
+    <string name="str_e661fa45787f" formatted="false">"یک موزیک‌پلیر آزمایشی داخل برنامه هست: کتابخانهٔ آهنگ‌ها، آلبوم و هنرمند، پلی‌لیست و علاقه‌مندی، پخش در پس‌زمینه و متن ترانه. اگر خوشت نیامد، از تنظیمات بخش «موسیقی» کامل خاموشش کن تا همهٔ نشانه‌هایش پاک شود."</string>
+    <string name="str_441f30732741" formatted="false">"فعال کردن موزیک‌پلیر"</string>
+    <string name="str_6e26beba51a8" formatted="false">"همه‌چیز آماده است"</string>
+    <string name="str_5715e47d3dbc" formatted="false">"راه‌اندازی تمام شد. خلاصهٔ انتخاب‌هایت اینجاست؛ هر کدام را بعداً در تنظیمات می‌توانی تغییر بدهی."</string>
+    <string name="str_4a8c7291ae6f" formatted="false">"زبان"</string>
+    <string name="str_9a47f9462ee9" formatted="false">"اجازهٔ حافظه"</string>
+    <string name="str_0987f148cd03" formatted="false">"داده شده"</string>
+    <string name="str_88b86166dcc1" formatted="false">"داده نشده"</string>
+    <string name="str_5a27fd078da2" formatted="false">"سبک رابط"</string>
+    <string name="str_255d214ae9f4" formatted="false">"راه‌اندازی"</string>
+    <string name="str_5394ec4d82b2" formatted="false">"اجرای دوبارهٔ راه‌انداز"</string>
+    <string name="str_2a0e8e69a76d" formatted="false">"زبان، ظاهر، اجازهٔ حافظه و موسیقی"</string>
+    <string name="str_5b97a8925b8b" formatted="false">"اطلاعات فیلم"</string>
+    <string name="str_96fbbf33c96d" formatted="false">"اطلاعات خواننده"</string>
+    <string name="str_5ffc0f0603a7" formatted="false">"چت"</string>
+    <string name="str_50156220a108" formatted="false">"در حال گرفتن عکس و لینک از ویکی‌پدیا…"</string>
+    <string name="str_9309f23dd201" formatted="false">"منبع عکس و لینک: ویکی‌پدیا"</string>
+    <string name="str_65fea775b2b8" formatted="false">"در ویکی‌پدیا چیزی پیدا نشد؛ لینک‌های جستجو پایین هست."</string>
+    <string name="str_1f95d75983eb" formatted="false">"ویکی‌پدیا"</string>
+    <string name="str_88dcd9ff898f" formatted="false">"تریلر یوتیوب"</string>
+    <string name="str_c49d9eb288c6" formatted="false">"یوتیوب"</string>
+    <string name="str_c284c13afacd" formatted="false">"درباره‌اش هر سؤالی داری بپرس."</string>
+    <string name="str_7701dc96216e" formatted="false">"در حال شناسایی…"</string>
+    <string name="str_a175034bdbe7" formatted="false">"دربارهٔ این خواننده بپرس…"</string>
+    <string name="str_73aa0c8ed5a5" formatted="false">"از این خواننده در کتابخانه‌ات"</string>
+    <string name="str_ce042a89ea00" formatted="false">"نام خوانندهٔ این آهنگ در فایل ثبت نشده است؛ برای اطلاعات خواننده اول کلید API خودت را در تنظیمات دستیار وارد کن."</string>
+    <string name="str_b55a0a613275" formatted="false">"برای اطلاعات خواننده اول کلید API خودت را در تنظیمات دستیار وارد کن. کلید رایگان Gemini از aistudio.google.com/apikey گرفته می‌شود و فقط رمزنگاری‌شده روی گوشی تو می‌ماند."</string>
+    <string name="str_e628fc5e54d0" formatted="false">"در حال گرفتن عکس و لینک…"</string>
+    <string name="str_09849f9bfd8e" formatted="false">"منبع عکس: Deezer، لینک: ویکی‌پدیا"</string>
+    <string name="str_c400f38c8ef8" formatted="false">"منبع عکس: Deezer"</string>
+    <string name="str_166ea65de0ed" formatted="false">"منبع لینک: ویکی‌پدیا"</string>
+    <string name="str_5435e3c9b660" formatted="false">"عکس تأییدشده‌ای پیدا نشد؛ لینک‌های جستجو پایین هست."</string>
+    <string name="str_a1163001aa01" formatted="false">"منبع عکس: Apple TV (iTunes)، لینک: ویکی‌پدیا"</string>
+    <string name="str_a1163002aa02" formatted="false">"منبع عکس: Apple TV (iTunes)"</string>
+    <string name="str_a1163003aa03" formatted="false">"منبع عکس: TVMaze، لینک: ویکی‌پدیا"</string>
+    <string name="str_a1163004aa04" formatted="false">"منبع عکس: TVMaze"</string>
+    <string name="str_1170001aa01" formatted="false">"حالت تلویزیون"</string>
+    <string name="str_1170002aa02" formatted="false">"خانه"</string>
+    <string name="str_1170003aa03" formatted="false">"ویدیوها"</string>
+    <string name="str_1170004aa04" formatted="false">"تنظیمات"</string>
+    <string name="str_1170005aa05" formatted="false">"انتخاب‌گر فایل روی این دستگاه نیست"</string>
+    <string name="str_de17fa75f78b" formatted="false">"نسخه و مجوزها"</string>
+    <string name="str_a26c9aeb0b3" formatted="false">"نرم‌سازی حرکت"</string>
+    <string name="str_aa92deb840e" formatted="false">"نرم‌سازی حرکت (Optical Flow)"</string>
+    <string name="str_e6531d8e1a0" formatted="false">"نرم‌سازی حرکت (Optical Flow) به‌صورت پیش‌فرض"</string>
+    <string name="str_60c2afd0427" formatted="false">"حرکت ویدیوهای ۲۴ و ۳۰ فریمی را با برآورد حرکت بین فریم‌ها نرم‌تر می‌کند. فریم تازه نمی‌سازد؛ در حرکت‌های خیلی سریع ممکن است هالهٔ خفیف دیده شود و باتری بیشتری مصرف کند."</string>
+    <string name="str_b178827f8cd" formatted="false">"حرکت ویدیوهای ۲۴ و ۳۰ فریمی را با برآورد حرکت بین فریم‌ها نرم‌تر می‌کند. فریم تازه نمی‌سازد؛ در حرکت‌های خیلی سریع ممکن است هالهٔ خفیف دیده شود و باتری بیشتری مصرف کند. داخل پلیر هم در بخش تنظیم تصویر می‌توانی حین پخش روشن و خاموشش کنی."</string>
+</resources>

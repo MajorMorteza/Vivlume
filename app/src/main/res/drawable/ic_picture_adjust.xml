@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- تنظیم تصویر: فقط یک قاب سادهٔ عکس با کوه و خورشید -->
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFF"
+        android:pathData="M4.4,3.5h15.2a2.4,2.4 0 0 1 2.4,2.4v12.2a2.4,2.4 0 0 1-2.4,2.4H4.4A2.4,2.4 0 0 1 2,18.1V5.9A2.4,2.4 0 0 1 4.4,3.5z
+        M5.8,6.1h12.4a1.2,1.2 0 0 1 1.2,1.2v9.4a1.2,1.2 0 0 1-1.2,1.2H5.8a1.2,1.2 0 0 1-1.2,-1.2V7.3a1.2,1.2 0 0 1 1.2,-1.2z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M5.6,17.9L10.5,10.5l3.3,3.7 2.4,-2.4 2.6,6.1z
+        M17,7.6a1.4,1.4 0 1 0 0.01,0z"/>
+</vector>

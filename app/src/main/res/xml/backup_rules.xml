@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- نسخهٔ ۱٫۹٫۰: گاوصندوق رمزنگاری‌شده از بکاپ قدیمی اندروید هم حذف است -->
+<full-backup-content>
+    <exclude domain="file" path="vault/" />
+</full-backup-content>

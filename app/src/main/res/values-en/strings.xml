@@ -1,0 +1,626 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- متن‌های رابط کاربری (نسخهٔ ۱٫۸٫۹): منبع استاندارد اندروید؛
+     L10n در زمان اجرا همین منابع را می‌خواند و نقشهٔ داخل کد فقط
+     پشتیبان تست‌های واحد است. کلید هر رشته از متن فارسی ساخته شده
+     تا تغییر تایپی متن، ناهماهنگی با XML را در تست کامل‌بودن نشان دهد. -->
+<resources>
+    <string name="str_82fc9c972e0a" formatted="false">"Your personal cinema"</string>
+    <string name="str_a888642d4f78" formatted="false">"Pro playback • Full codecs • LUT"</string>
+    <string name="str_a99c0a4d44ae" formatted="false">"Every film, in your\nown colors"</string>
+    <string name="str_42cbf5671273" formatted="false">"Watch your videos in your own colors."</string>
+    <string name="str_78f532dffcfc" formatted="false">"Continue watching"</string>
+    <string name="str_2336fbf7bc05" formatted="false">"Videos on this phone"</string>
+    <string name="str_074e824b0455" formatted="false">"Searching for videos…"</string>
+    <string name="str_e0022f7fe203" formatted="false">"Search videos…"</string>
+    <string name="str_23cae9c675f2" formatted="false">"Video access not granted"</string>
+    <string name="str_f772d4cf7634" formatted="false">"Without permission the video list can\'t be shown; open a file with the button below."</string>
+    <string name="str_4a2a378fee32" formatted="false">"Video"</string>
+    <string name="str_d26ef31b40d1" formatted="false">"No videos found yet"</string>
+    <string name="str_4fa7db64446e" formatted="false">"We found no videos on this phone; open a file from any folder with the button below."</string>
+    <string name="str_df54cc5716bd" formatted="false">"No results"</string>
+    <string name="str_308d95a04dd7" formatted="false">"Pick a video from files"</string>
+    <string name="str_7b333ff2c947" formatted="false">"Local"</string>
+    <string name="str_185a4f66622e" formatted="false">"Stream"</string>
+    <string name="str_046d23c2b3f5" formatted="false">"All videos"</string>
+    <string name="str_6dbfec4fe683" formatted="false">"Folders"</string>
+    <string name="str_237376cc37d3" formatted="false">"Grid"</string>
+    <string name="str_6936f97f2b66" formatted="false">"List"</string>
+    <string name="str_6e5c6340c850" formatted="false">"Video layout"</string>
+    <string name="str_794d4ddf6ecf" formatted="false">"Back to folders"</string>
+    <string name="str_c2f9e6bd12f4" formatted="false">"Other folder"</string>
+    <string name="str_535eaaba2e49" formatted="false">"Internal storage"</string>
+    <string name="str_3e1cf839cd39" formatted="false">"Stream from URL"</string>
+    <string name="str_e014d0218db5" formatted="false">"Enter a direct video or live-stream link; MP4/WebM, HLS (.m3u8) and DASH (.mpd) are supported."</string>
+    <string name="str_c07a65f96a18" formatted="false">"Play stream"</string>
+    <string name="str_3145136b39c5" formatted="false">"Paste from clipboard"</string>
+    <string name="str_71c583a972d4" formatted="false">"Clipboard is empty"</string>
+    <string name="str_7c5cfb0893f7" formatted="false">"Recent URLs"</string>
+    <string name="str_e090b93d07b5" formatted="false">"Clear all"</string>
+    <string name="str_2f13e6c0939d" formatted="false">"Invalid stream URL"</string>
+    <string name="str_bca613f40c98" formatted="false">"Direct"</string>
+    <string name="str_5af6e4df2ea5" formatted="false">"The URL is empty; enter or paste a stream link."</string>
+    <string name="str_7b9510cc318b" formatted="false">"The URL must not contain spaces; enter the full link without spaces."</string>
+    <string name="str_aafec002b426" formatted="false">"Invalid URL format; example: https://example.com/movie.mp4"</string>
+    <string name="str_c3938bdcd613" formatted="false">"Only http and https URLs are supported."</string>
+    <string name="str_d4673f8e2a01" formatted="false">"No host found in the URL; enter the full link."</string>
+    <string name="str_fd62e29f9c73" formatted="false">"App settings"</string>
+    <string name="str_85c6d472af6f" formatted="false">"Appearance"</string>
+    <string name="str_900b9b45c4ef" formatted="false">"Language, dark/light mode, color palette"</string>
+    <string name="str_ddf59430d1ba" formatted="false">"Controls, gestures, defaults"</string>
+    <string name="str_87a4b333cbd7" formatted="false">"Subtitles"</string>
+    <string name="str_7083cfdfe2c2" formatted="false">"Playback"</string>
+    <string name="str_13e87785488c" formatted="false">"Subtitles, audio, picture &amp; LUT"</string>
+    <string name="str_1e68bed3a89d" formatted="false">"Player environment, subtitles, audio, picture &amp; LUT"</string>
+    <string name="str_2d65f5092650" formatted="false">"Subtitles, audio &amp; picture"</string>
+    <string name="str_511f60bace5c" formatted="false">"Size, color and position"</string>
+    <string name="str_f6d3fa0520ae" formatted="false">"Audio"</string>
+    <string name="str_7c1704bbb9b2" formatted="false">"Picture"</string>
+    <string name="str_d3fd1df4d6b3" formatted="false">"Volume gesture"</string>
+    <string name="str_023650eb4360" formatted="false">"Picture &amp; LUT"</string>
+    <string name="str_b0dc14f5b84f" formatted="false">"Brightness, contrast, saturation and film LUTs"</string>
+    <string name="str_76e8ec75140f" formatted="false">"Buffer, headers, User-Agent and history"</string>
+    <string name="str_51b3e0b1e88e" formatted="false">"Log &amp; diagnostics"</string>
+    <string name="str_13d576eca3ac" formatted="false">"View the log and send it to Musa"</string>
+    <string name="str_8b10e57557a2" formatted="false">"About"</string>
+    <string name="str_8542d2ab988a" formatted="false">"About the app, version and licenses"</string>
+    <string name="str_a7976da7948a" formatted="false">"Back"</string>
+    <string name="str_4d640e03c881" formatted="false">"All settings are saved instantly and kept for the next launch."</string>
+    <string name="str_895f141939fb" formatted="false">"Subtitle delay"</string>
+    <string name="str_09b99b72accb" formatted="false">"Subtitle position"</string>
+    <string name="str_786f6af93c1a" formatted="false">"Very low"</string>
+    <string name="str_a674038d3934" formatted="false">"Low"</string>
+    <string name="str_9dee52e9d5b9" formatted="false">"A bit higher"</string>
+    <string name="str_e7b3a6a6128e" formatted="false">"Lower middle"</string>
+    <string name="str_9afda6da4874" formatted="false">"Higher"</string>
+    <string name="str_a1a12a76c036" formatted="false">"Near middle"</string>
+    <string name="str_17ddb2fa07bb" formatted="false">"Subtitle position can also be fine-tuned inside the player and is saved there; subtitle delay is adjusted inside the player during playback."</string>
+    <string name="str_4df420a1d060" formatted="false">"Subtitle delay and audio delay are adjusted inside the player during playback."</string>
+    <string name="str_5b687a4b0bb2" formatted="false">"Audio delay"</string>
+    <string name="str_07bac67d22d6" formatted="false">"Audio track selection and audio delay are inside the player during playback."</string>
+    <string name="str_c72fcd64bd10" formatted="false">"Brightness"</string>
+    <string name="str_0184b3b778e4" formatted="false">"Picture contrast"</string>
+    <string name="str_f5c929c0d8f8" formatted="false">"Picture saturation"</string>
+    <string name="str_91d51c4ad41c" formatted="false">"Current LUT"</string>
+    <string name="str_8ed7ab665ec8" formatted="false">"No LUT"</string>
+    <string name="str_29355b068c41" formatted="false">"Custom file"</string>
+    <string name="str_170e66203f7d" formatted="false">"LUT selection is inside the player, in picture settings."</string>
+    <string name="str_63e1ae434a85" formatted="false">"LUT intensity"</string>
+    <string name="str_01178c4810ba" formatted="false">"Reset picture settings"</string>
+    <string name="str_335cd2d9ff83" formatted="false">"Picture settings reset"</string>
+    <string name="str_5aa06489f492" formatted="false">"Fine brightness, contrast, saturation and choosing from 36 LUT presets are inside the player, in picture settings with live preview."</string>
+    <string name="str_19d94228d5e7" formatted="false">"About Vibe Player"</string>
+    <string name="str_5e3e02ad1653" formatted="false">"Vibe Player is Morteza\'s personal video player: local files and URL streaming (MP4/WebM and HLS/DASH), full FFmpeg codecs, pro touch gestures, brightness/contrast/saturation with 36 cinematic LUT presets, adjustable subtitles and audio, color palettes with dark/light mode, and a Persian/English interface."</string>
+    <string name="str_3bfb870572f4" formatted="false">"Made by"</string>
+    <string name="str_b13235f625e9" formatted="false">"Made for Morteza"</string>
+    <string name="str_70940825d7d1" formatted="false">"Musa"</string>
+    <string name="str_79b509dea2a8" formatted="false">"Licenses"</string>
+    <string name="str_c32d951be0fc" formatted="false">"The app itself"</string>
+    <string name="str_044fb9758d41" formatted="false">"Vibe Player code is released under the MIT license; use, copy and modify freely."</string>
+    <string name="str_a52616a01318" formatted="false">"Clipabay LUT presets"</string>
+    <string name="str_8934ee66567e" formatted="false">"16 LUT presets come from Clipabay under CC0 (public domain); the rest are built into the app."</string>
+    <string name="str_df821fcf7af4" formatted="false">"Media3 libraries are used under Apache 2.0 and FFmpeg components under LGPL; full license texts are in the project docs."</string>
+    <string name="str_6679c643ad2d" formatted="false">"What\'s new"</string>
+    <string name="str_ab9b4492b7b2" formatted="false">"Version 1.8.7: new player bottom-bar design; the merged subtitles-and-audio icon is gone and the bar now has only a subtitles button with a clean classic CC icon, next to picture adjustment and fullscreen. Audio track and delay are not removed: they live in a clearly labeled section inside the subtitles sheet and in the player settings menu; all features are preserved."</string>
+    <string name="str_a0a519bdaf1e" formatted="false">"App language"</string>
+    <string name="str_66030b732726" formatted="false">"Persian (فارسی)"</string>
+    <string name="str_36a74d2f5027" formatted="false">"English"</string>
+    <string name="str_0f0055351319" formatted="false">"Appearance"</string>
+    <string name="str_9aa143ba142f" formatted="false">"Dark mode"</string>
+    <string name="str_45645c652071" formatted="false">"Light mode"</string>
+    <string name="str_da387e9d3caf" formatted="false">"Follow system"</string>
+    <string name="str_91ca0446101d" formatted="false">"UI color palette"</string>
+    <string name="str_3217be70f380" formatted="false">"Teal &amp; Mustard"</string>
+    <string name="str_9a50f7f2acc3" formatted="false">"Midnight Violet"</string>
+    <string name="str_0aedfa232b4f" formatted="false">"Sunset Coral"</string>
+    <string name="str_057bb430e144" formatted="false">"Emerald Night"</string>
+    <string name="str_ddc59b202a7a" formatted="false">"Graphite &amp; Gold"</string>
+    <string name="str_dc4473358cf5" formatted="false">"Ocean Blue"</string>
+    <string name="str_5e50258c26c0" formatted="false">"Rose Noir"</string>
+    <string name="str_4a727a0bb069" formatted="false">"Player &amp; streaming"</string>
+    <string name="str_31e214811716" formatted="false">"Player environment"</string>
+    <string name="str_74876eb9f1ea" formatted="false">"Controls, gestures, subtitles"</string>
+    <string name="str_912de3d8ed16" formatted="false">"URL streaming settings"</string>
+    <string name="str_b12a004870c6" formatted="false">"Buffer, headers, User-Agent"</string>
+    <string name="str_4995ad7feadd" formatted="false">"App log"</string>
+    <string name="str_82a63b5bd25b" formatted="false">"View log"</string>
+    <string name="str_0ecdb70a5c76" formatted="false">"Send log to Musa"</string>
+    <string name="str_c54db880ad71" formatted="false">"Log file in Telegram"</string>
+    <string name="str_7200eadea0ec" formatted="false">"If you see an error, “Send log to Musa” sends the full log as a file to Telegram; just pick Musa’s chat and tap send so we can pinpoint it."</string>
+    <string name="str_9195c560d7e2" formatted="false">"The log file opens in Telegram; pick Musa’s chat and tap send."</string>
+    <string name="str_908e4ebdda36" formatted="false">"Pick Musa’s chat and tap send"</string>
+    <string name="str_d7f4b1bf0e1e" formatted="false">"Copy full log"</string>
+    <string name="str_06b5d81e92c1" formatted="false">"Share"</string>
+    <string name="str_803a2510e2c9" formatted="false">"Clear"</string>
+    <string name="str_d3f0c00397d9" formatted="false">"Log cleared"</string>
+    <string name="str_2ee5722e84e1" formatted="false">"No log entries yet."</string>
+    <string name="str_9b860f70c440" formatted="false">"Save"</string>
+    <string name="str_c78aa882a0eb" formatted="false">"Saved"</string>
+    <string name="str_fa882772c9b6" formatted="false">"Close"</string>
+    <string name="str_af49530a18c1" formatted="false">"Copy error"</string>
+    <string name="str_b5d787ec2e12" formatted="false">"Vibe Player error"</string>
+    <string name="str_45fa9ab5fedb" formatted="false">"Copied; you can send it to Musa"</string>
+    <string name="str_5235a8d9bb10" formatted="false">"“Send log to Musa” sends the full log and this error as a file to Telegram; just pick Musa’s chat and tap send."</string>
+    <string name="str_c48cd95abd70" formatted="false">"Auto-hide controls"</string>
+    <string name="str_d39f1002dceb" formatted="false">"Never"</string>
+    <string name="str_36ebef8b3030" formatted="false">"Double-tap seek"</string>
+    <string name="str_a5fd3c891a7d" formatted="false">"Default playback speed"</string>
+    <string name="str_d5f27dea2287" formatted="false">"Fit"</string>
+    <string name="str_06314b72fbe0" formatted="false">"Fill screen"</string>
+    <string name="str_0438c7e06214" formatted="false">"Crop &amp; zoom"</string>
+    <string name="str_c2e64b0b7233" formatted="false">"Stretch"</string>
+    <string name="str_3bf8e7708457" formatted="false">"Force 16:9"</string>
+    <string name="str_5cb068b8e337" formatted="false">"Force 4:3"</string>
+    <string name="str_ec3b5349317d" formatted="false">"Original size"</string>
+    <string name="str_0734411d5593" formatted="false">"Default aspect ratio"</string>
+    <string name="str_882cf9ec3a9c" formatted="false">"Mustard"</string>
+    <string name="str_3cab44fb446f" formatted="false">"Teal"</string>
+    <string name="str_f62cc23e0153" formatted="false">"White"</string>
+    <string name="str_4330449c69ea" formatted="false">"Red"</string>
+    <string name="str_ea5056127c53" formatted="false">"Progress bar color"</string>
+    <string name="str_2ea9d4b35d5d" formatted="false">"Gesture sensitivity"</string>
+    <string name="str_61896e9fe268" formatted="false">"Resume where left off"</string>
+    <string name="str_f1621a1c308f" formatted="false">"Always from start"</string>
+    <string name="str_8914b68752d4" formatted="false">"Resume playback"</string>
+    <string name="str_12c84a12c4b6" formatted="false">"Player gestures"</string>
+    <string name="str_ae219538dfa4" formatted="false">"Swipe left side: brightness"</string>
+    <string name="str_525d05a191b1" formatted="false">"Swipe right side: volume"</string>
+    <string name="str_e77ed3f139c1" formatted="false">"Swipe horizontally: seek"</string>
+    <string name="str_6ac0aa96027d" formatted="false">"Keep screen on while playing"</string>
+    <string name="str_3a349490cdc3" formatted="false">"Subtitle defaults"</string>
+    <string name="str_bbf748288069" formatted="false">"Subtitle text size"</string>
+    <string name="str_732d80679ec2" formatted="false">"Subtitle color"</string>
+    <string name="str_93755fbddffc" formatted="false">"Speed and aspect ratio chosen in the player are also saved and used next time."</string>
+    <string name="str_e8930f98177b" formatted="false">"Stream buffer size"</string>
+    <string name="str_2c13f3f1954e" formatted="false">"Custom User-Agent"</string>
+    <string name="str_e0aa8687c055" formatted="false">"Default"</string>
+    <string name="str_3e6651ff7b93" formatted="false">"Set"</string>
+    <string name="str_a1957bfd22e2" formatted="false">"Leave empty to use the player default"</string>
+    <string name="str_6d218a905b64" formatted="false">"Custom headers"</string>
+    <string name="str_a126c8298a63" formatted="false">"None"</string>
+    <string name="str_190ca27a8db4" formatted="false">"One header per line, e.g.:\nReferer: https://example.com/\nAuthorization: Bearer …"</string>
+    <string name="str_ce0c8280b2ec" formatted="false">"Prefer FFmpeg software decoder"</string>
+    <string name="str_a44e3a891646" formatted="false">"The software decoder helps when the phone can\'t decode the stream in hardware; it may use more battery."</string>
+    <string name="str_1d85ded909ff" formatted="false">"Clear stream history"</string>
+    <string name="str_91bdbadc50a8" formatted="false">"Stream history cleared"</string>
+    <string name="str_3b21a727d5db" formatted="false">"Streaming settings"</string>
+    <string name="str_730be4c20503" formatted="false">"Sort videos"</string>
+    <string name="str_17e53dae280e" formatted="false">"Name (A to Z)"</string>
+    <string name="str_71e93efb6f3a" formatted="false">"Name (Z to A)"</string>
+    <string name="str_65935f4f9276" formatted="false">"Size (largest first)"</string>
+    <string name="str_fbbff657242c" formatted="false">"Size (smallest first)"</string>
+    <string name="str_d2fc1491ac0d" formatted="false">"Date (newest first)"</string>
+    <string name="str_75496d492667" formatted="false">"Date (oldest first)"</string>
+    <string name="str_3070d7b4a1f6" formatted="false">"Yellow"</string>
+    <string name="str_106897405cb4" formatted="false">"Light green"</string>
+    <string name="str_2fc01232d93d" formatted="false">"Sky blue"</string>
+    <string name="str_cdc642e3a303" formatted="false">"Pink"</string>
+    <string name="str_8eadfdd58591" formatted="false">"Orange"</string>
+    <string name="str_c4de6e6cc14d" formatted="false">"Black"</string>
+    <string name="str_c61aeaf9dfd5" formatted="false">"Custom"</string>
+    <string name="str_4535e49fed62" formatted="false">"Sleep timer: playback stopped"</string>
+    <string name="str_b6bdeb2f4ce7" formatted="false">"Screen locked"</string>
+    <string name="str_4e6908f0e7d4" formatted="false">"Tap the value to reset"</string>
+    <string name="str_bc60b2d69604" formatted="false">"Playback speed"</string>
+    <string name="str_2e241d6b8ae5" formatted="false">"Aspect ratio"</string>
+    <string name="str_58a7b0c0dc85" formatted="false">"Audio track"</string>
+    <string name="str_40cb4db7d142" formatted="false">"Picture &amp; LUT"</string>
+    <string name="str_fb448de76405" formatted="false">"Sleep timer"</string>
+    <string name="str_25c499f43398" formatted="false">"On"</string>
+    <string name="str_551b1db85bf7" formatted="false">"Off"</string>
+    <string name="str_e9d7e63b0ac4" formatted="false">"A-B repeat"</string>
+    <string name="str_8c252c0bd121" formatted="false">"Point A set"</string>
+    <string name="str_f72bc5212e0a" formatted="false">"Lock screen"</string>
+    <string name="str_ff86c7a49556" formatted="false">"Playback settings"</string>
+    <string name="str_9ffcd616bb7c" formatted="false">"Audio track &amp; delay"</string>
+    <string name="str_efd7e806a135" formatted="false">"Subtitles &amp; customization"</string>
+    <string name="str_e0b84dc72b36" formatted="false">"Picture adjustment"</string>
+    <string name="str_1bf3c6326b04" formatted="false">"Choose audio track"</string>
+    <string name="str_2b37dfc0871f" formatted="false">"Positive delays the audio; negative moves it earlier. Each step is 100 ms."</string>
+    <string name="str_5be7f78380dc" formatted="false">"Choose embedded subtitles"</string>
+    <string name="str_043cf4e16ef3" formatted="false">"Load external subtitles"</string>
+    <string name="str_1537f51fc6ee" formatted="false">"No track of this type in the file"</string>
+    <string name="str_264f61d0e11d" formatted="false">"Unknown"</string>
+    <string name="str_bf980077908b" formatted="false">"A-B repeat on"</string>
+    <string name="str_9b4793f4e6d4" formatted="false">"End point must be after the start point"</string>
+    <string name="str_9a19690826f4" formatted="false">"A-B repeat off"</string>
+    <string name="str_5424f71d902b" formatted="false">"Sleep timer off"</string>
+    <string name="str_05d3156bb38e" formatted="false">"External subtitles loaded"</string>
+    <string name="str_fc0071f7d081" formatted="false">"Playback error"</string>
+    <string name="str_de4bfa71594e" formatted="false">"LUT import error"</string>
+    <string name="str_cadc7defb1bb" formatted="false">"Picture effects failed on this phone; I turned them off for this video so playback continues"</string>
+    <string name="str_9c27dbdac2bc" formatted="false">"Contrast"</string>
+    <string name="str_b2ca9e71c0ce" formatted="false">"Saturation"</string>
+    <string name="str_764d960e457f" formatted="false">"LUT color palette"</string>
+    <string name="str_5746e59ebe46" formatted="false">"Custom file (.cube)…"</string>
+    <string name="str_b4717057ed71" formatted="false">"No color palette is applied."</string>
+    <string name="str_e1d9c0d128a0" formatted="false">"Pick a .cube file from the phone."</string>
+    <string name="str_a38d9df5a390" formatted="false">"Clipabay presets are CC0 (public domain) from clipabay.com/free-luts; the rest are built into the app."</string>
+    <string name="str_948eb59f90cc" formatted="false">"Import LUT file (.cube)"</string>
+    <string name="str_d36b52892409" formatted="false">"Apply picture changes"</string>
+    <string name="str_33ed1ca40bee" formatted="false">"Applied and saved ✓"</string>
+    <string name="str_508b96efef88" formatted="false">"Picture settings applied"</string>
+    <string name="str_e30b2a80165e" formatted="false">"Reset picture settings"</string>
+    <string name="str_6cc80695f567" formatted="false">"Reset is in preview; tap “Apply” to make it final."</string>
+    <string name="str_4752e7ef775b" formatted="false">"Live preview; tap “Apply” to save. Closing without applying reverts the changes."</string>
+    <string name="str_2e1297fb7ec1" formatted="false">"Unsaved changes; tap “Apply” to make them final."</string>
+    <string name="str_eff9849be838" formatted="false">"Reset done; tap “Apply” to make it final"</string>
+    <string name="str_544b4991b992" formatted="false">"From the free Clipabay pack, CC0 (public domain)"</string>
+    <string name="str_99218cf85a74" formatted="false">"Teal shadows, warm skin"</string>
+    <string name="str_509b1d53674b" formatted="false">"Classic negative warmth"</string>
+    <string name="str_5a069856dbb9" formatted="false">"Cold night blue"</string>
+    <string name="str_ce5b77f587ee" formatted="false">"Lifted blacks, calm colors"</string>
+    <string name="str_59f5c216b6e4" formatted="false">"High saturation and contrast"</string>
+    <string name="str_ad415f051ff9" formatted="false">"Clean monochrome"</string>
+    <string name="str_6e5b628ff93c" formatted="false">"Golden sunset light"</string>
+    <string name="str_7f8a13ac1270" formatted="false">"Deep forest green"</string>
+    <string name="str_2f204c6d1933" formatted="false">"High contrast, teal shadows, orange skin"</string>
+    <string name="str_a88d029b760d" formatted="false">"High-contrast B&amp;W, deep shadows"</string>
+    <string name="str_7d5d063f668b" formatted="false">"Sepia and desert dust"</string>
+    <string name="str_852554aae8b0" formatted="false">"Neon magenta and cyan"</string>
+    <string name="str_28684c70dd4e" formatted="false">"Soft, bright indie-film colors"</string>
+    <string name="str_59ab6dcafb02" formatted="false">"Desaturated, high contrast, war-film feel"</string>
+    <string name="str_01e8c4e52676" formatted="false">"Warm, faded, nostalgic"</string>
+    <string name="str_362e8453f723" formatted="false">"Sickly green, heavy shadows"</string>
+    <string name="str_c93c7e15e01e" formatted="false">"Soft, pink and warm"</string>
+    <string name="str_da514ed8a7f7" formatted="false">"Cold metallic future blue"</string>
+    <string name="str_3e0765e6a184" formatted="false">"Hot sand, burnt sky"</string>
+    <string name="str_cdc11904607b" formatted="false">"Deep blue-green, muted reds"</string>
+    <string name="str_419aa170da13" formatted="false">"Could not read the file"</string>
+    <string name="str_a0bb13461ffa" formatted="false">"File"</string>
+    <string name="str_65affa0b9928" formatted="false">"The 1D LUT file is incomplete"</string>
+    <string name="str_65ecb0ba8460" formatted="false">"Unrecognized LUT format (LUT_3D_SIZE or LUT_1D_SIZE not found)"</string>
+    <string name="str_b67b4f490560" formatted="false">"Welcome to Vibe Player"</string>
+    <string name="str_b59765fb97f2" formatted="false">"Choose the app language"</string>
+    <string name="str_0254156de337" formatted="false">"Dark or light?"</string>
+    <string name="str_9e38bddab406" formatted="false">"Your favorite color palette"</string>
+    <string name="str_a785194d8d56" formatted="false">"Get started"</string>
+    <string name="str_20e034c3ee24" formatted="false">"Continue"</string>
+    <string name="str_74faed9321f7" formatted="false">"Back"</string>
+    <string name="str_6bcecb47a0bf" formatted="false">"Manage video"</string>
+    <string name="str_312d5ad72f5e" formatted="false">"Info"</string>
+    <string name="str_dbf4538cb564" formatted="false">"Rename"</string>
+    <string name="str_f7bd3d36e04a" formatted="false">"Vault"</string>
+    <string name="str_3b9854e1bb2b" formatted="false">"Delete"</string>
+    <string name="str_d5dd64e5e2bc" formatted="false">"Copy path"</string>
+    <string name="str_d16fcc324608" formatted="false">"Hidden videos vault"</string>
+    <string name="str_34263a88cf28" formatted="false">"File info"</string>
+    <string name="str_78d436d9b224" formatted="false">"File name"</string>
+    <string name="str_361e11301d57" formatted="false">"Path"</string>
+    <string name="str_31414a116fa2" formatted="false">"Size"</string>
+    <string name="str_fee7ec99a813" formatted="false">"Duration"</string>
+    <string name="str_06cdbe24dd4f" formatted="false">"Resolution"</string>
+    <string name="str_b88dd1746816" formatted="false">"Frame rate"</string>
+    <string name="str_50e86d7c08e8" formatted="false">"Video codec"</string>
+    <string name="str_c2298c276cb2" formatted="false">"Bitrate"</string>
+    <string name="str_ec0d98a1713e" formatted="false">"Format"</string>
+    <string name="str_88d8e53b8e5f" formatted="false">"Date added"</string>
+    <string name="str_0c71c8aeb92b" formatted="false">"Last modified"</string>
+    <string name="str_481d144055ab" formatted="false">"Copy file path"</string>
+    <string name="str_aa8071e9daf9" formatted="false">"File path copied"</string>
+    <string name="str_d6d9582494e7" formatted="false">"Copying the path failed"</string>
+    <string name="str_ed0380662f2b" formatted="false">"Reading file info…"</string>
+    <string name="str_1ccab4c90c0f" formatted="false">"Rename video"</string>
+    <string name="str_5ba53cb72a05" formatted="false">"New name"</string>
+    <string name="str_1677d49692d6" formatted="false">"That name isn\'t valid"</string>
+    <string name="str_ec50ede85169" formatted="false">"A file with this name already exists in this folder"</string>
+    <string name="str_90bc02376438" formatted="false">"Video renamed"</string>
+    <string name="str_d0539ea783e8" formatted="false">"Rename failed"</string>
+    <string name="str_4cb078d2c41f" formatted="false">"Delete video"</string>
+    <string name="str_961998432784" formatted="false">"Delete this video?"</string>
+    <string name="str_1b718f98a9e7" formatted="false">"Move to trash"</string>
+    <string name="str_b4cf1b97c42a" formatted="false">"Restorable for 30 days"</string>
+    <string name="str_c19c098025b1" formatted="false">"Delete permanently"</string>
+    <string name="str_44416c25648e" formatted="false">"Cannot be undone"</string>
+    <string name="str_dd25c13e80a4" formatted="false">"Permanent deletion cannot be undone. Are you sure?"</string>
+    <string name="str_aad9637178d3" formatted="false">"Yes, delete permanently"</string>
+    <string name="str_71d010d84fd9" formatted="false">"Moved to trash; restorable for 30 days"</string>
+    <string name="str_94c774d88afe" formatted="false">"Deleted"</string>
+    <string name="str_39c946fb1c7c" formatted="false">"Delete failed"</string>
+    <string name="str_c9cfcc1fa1a6" formatted="false">"Cancelled"</string>
+    <string name="str_3b6096a27fb2" formatted="false">"File path"</string>
+    <string name="str_887b7850a6e3" formatted="false">"Move to vault"</string>
+    <string name="str_9805cca6f7e3" formatted="false">"Moving to the vault failed"</string>
+    <string name="str_d15ed390353e" formatted="false">"Encrypting and moving to the vault…"</string>
+    <string name="str_ce09432622a7" formatted="false">"First create the vault and set a PIN; then come back and tap “Vault” again"</string>
+    <string name="str_83474aa8d8ee" formatted="false">"First unlock the vault with your PIN; then come back and tap “Vault” again"</string>
+    <string name="str_ff0ae3eefe24" formatted="false">"The videos are encrypted in the vault. Delete the originals from the gallery?"</string>
+    <string name="str_dede223589cb" formatted="false">"Yes, delete the originals"</string>
+    <string name="str_e9a637b8ad9d" formatted="false">"No, keep them"</string>
+    <string name="str_4f4f74d13ec2" formatted="false">"Moved to the vault"</string>
+    <string name="str_b31dd9dc6318" formatted="false">"Add video"</string>
+    <string name="str_c8d2a1fb193a" formatted="false">"Cancel"</string>
+    <string name="str_617d15695de9" formatted="false">"If you forget the PIN, the vault videos are lost forever with no way to recover them."</string>
+    <string name="str_43a7d052091c" formatted="false">"This video will be permanently deleted from the vault and cannot be restored."</string>
+    <string name="str_a599ae658638" formatted="false">"Tap “Add video” to pick a video to keep here encrypted."</string>
+    <string name="str_0e8f146dc9c1" formatted="false">"Unlock vault"</string>
+    <string name="str_79dfd1097388" formatted="false">"Couldn\'t open the gallery file"</string>
+    <string name="str_2907e35c1dd2" formatted="false">"Added to the vault"</string>
+    <string name="str_fab2a3901fcb" formatted="false">"Change PIN"</string>
+    <string name="str_a43ed663e027" formatted="false">"failed attempts"</string>
+    <string name="str_174ec2275f67" formatted="false">"Repeat the new PIN"</string>
+    <string name="str_34a3f900ed92" formatted="false">"Delete from vault"</string>
+    <string name="str_a0f1b9413a18" formatted="false">"Delete?"</string>
+    <string name="str_9a8fff56bbeb" formatted="false">"Export to gallery"</string>
+    <string name="str_f65347b64063" formatted="false">"Error adding video"</string>
+    <string name="str_cb7622491d49" formatted="false">"Delete error"</string>
+    <string name="str_f71fa1ee0638" formatted="false">"Export error"</string>
+    <string name="str_0a8bcf41be33" formatted="false">"Vault error"</string>
+    <string name="str_733e2a34eff9" formatted="false">"Couldn\'t read the vault list"</string>
+    <string name="str_594fd3f74b3c" formatted="false">"Adding to the vault…"</string>
+    <string name="str_906d4af4362e" formatted="false">"Exporting…"</string>
+    <string name="str_7d773bca337b" formatted="false">"Saved to gallery: Movies/VibePlayer"</string>
+    <string name="str_e4ff87b3b66a" formatted="false">"Save new PIN"</string>
+    <string name="str_4b7fa8baecc2" formatted="false">"Couldn\'t create the gallery file"</string>
+    <string name="str_234dba5645a8" formatted="false">"Create vault"</string>
+    <string name="str_5b89ebc10e94" formatted="false">"Lock"</string>
+    <string name="str_c6ecc61a2e4a" formatted="false">"The video is being encrypted; don\'t close the app."</string>
+    <string name="str_6fed588d8fe5" formatted="false">"The video will be decrypted and saved to the gallery."</string>
+    <string name="str_58e0211914d7" formatted="false">"Videos are kept inside the app with AES-256 encryption and don\'t appear in the gallery."</string>
+    <string name="str_8be21f8795bd" formatted="false">"Hidden, encrypted videos"</string>
+    <string name="str_43f3106cd36b" formatted="false">"Wrong PIN"</string>
+    <string name="str_25144ad7c368" formatted="false">"PIN must be at least 6 digits"</string>
+    <string name="str_532acc356840" formatted="false">"New PIN (at least 6 digits)"</string>
+    <string name="str_b06aeb04856b" formatted="false">"Enter the PIN again"</string>
+    <string name="str_da0c6e9c5e61" formatted="false">"PIN changed"</string>
+    <string name="str_298870e3072c" formatted="false">"Current PIN"</string>
+    <string name="str_85d6ab1811b5" formatted="false">"Current PIN is wrong"</string>
+    <string name="str_c83ac943eaa8" formatted="false">"Enter the vault PIN"</string>
+    <string name="str_d2a22d1bcda8" formatted="false">"PINs don\'t match; start again"</string>
+    <string name="str_61fc1e5620a1" formatted="false">"The vault is empty"</string>
+    <string name="str_af9066833f31" formatted="false">"Vault created"</string>
+    <string name="str_867ee2c66565" formatted="false">"Vault temporarily locked; wait %d seconds"</string>
+    <string name="str_26df5e6e7117" formatted="false">"Video vault"</string>
+    <string name="str_1b6ffb92b6fc" formatted="false">"Choose a PIN of at least 6 digits"</string>
+    <string name="str_8a860c64fab1" formatted="false">"AMD CAS sharpening"</string>
+    <string name="str_080d4b6c6da7" formatted="false">"Sharpens detail in low-quality, compressed videos without halos around edges."</string>
+    <string name="str_f28a244abd75" formatted="false">"Video decoder"</string>
+    <string name="str_29601111d81e" formatted="false">"Hardware (HW)"</string>
+    <string name="str_30d61d2a0721" formatted="false">"Software (SW)"</string>
+    <string name="str_664d6296504c" formatted="false">"Hardware (HW) — fast and battery-friendly"</string>
+    <string name="str_fdd76c0b4b17" formatted="false">"Software (SW) — FFmpeg, for special formats"</string>
+    <string name="str_fbb0095d4cca" formatted="false">"Hardware decoder (HW) enabled"</string>
+    <string name="str_a0daf2b15649" formatted="false">"Software decoder (SW) enabled"</string>
+    <string name="str_284a40f1e617" formatted="false">"Hardware decoder is already active"</string>
+    <string name="str_19ec4513007e" formatted="false">"Software decoder is already active"</string>
+    <string name="str_cde4df224e99" formatted="false">"Music"</string>
+    <string name="str_576476d422ac" formatted="false">"Experimental"</string>
+    <string name="str_21d23cf87f3c" formatted="false">"Your phone music library"</string>
+    <string name="str_dbfa56e4d96d" formatted="false">"Search music…"</string>
+    <string name="str_63d7ea112d9a" formatted="false">"Songs"</string>
+    <string name="str_83c00c468828" formatted="false">"Favorites"</string>
+    <string name="str_201862a6b7b2" formatted="false">"Albums"</string>
+    <string name="str_8b8f83687d45" formatted="false">"Artists"</string>
+    <string name="str_0d2b41caf99b" formatted="false">"Playlists"</string>
+    <string name="str_6499798673be" formatted="false">"Untitled"</string>
+    <string name="str_6dfc3c8ccb4a" formatted="false">"Unknown artist"</string>
+    <string name="str_2d30eae6aef7" formatted="false">"Unknown album"</string>
+    <string name="str_135a4e706401" formatted="false">"Music access not granted; allow audio files permission in phone settings."</string>
+    <string name="str_8bc795b357e5" formatted="false">"No favorites yet; tap the heart next to a song."</string>
+    <string name="str_637d81596287" formatted="false">"No playlists yet; use “Add to playlist” from a song menu."</string>
+    <string name="str_1961120bcad2" formatted="false">"No songs found on this phone."</string>
+    <string name="str_2a112e9a932a" formatted="false">"This playlist is empty"</string>
+    <string name="str_1f0f821b6e03" formatted="false">"Play next"</string>
+    <string name="str_72b9db8553f8" formatted="false">"Add to queue"</string>
+    <string name="str_88a1f3c37907" formatted="false">"Remove from favorites"</string>
+    <string name="str_5c82aa8b37f0" formatted="false">"Add to favorites"</string>
+    <string name="str_8b4f9947898d" formatted="false">"Add to playlist"</string>
+    <string name="str_c40cdc42b9e4" formatted="false">"Remove from this playlist"</string>
+    <string name="str_934a09f7a33e" formatted="false">"Set as next song"</string>
+    <string name="str_d423159048e9" formatted="false">"Added to queue"</string>
+    <string name="str_22830418acc4" formatted="false">"Added to playlist"</string>
+    <string name="str_1a142131b0e6" formatted="false">"New playlist…"</string>
+    <string name="str_8b7df394edce" formatted="false">"Playlist name"</string>
+    <string name="str_4fabca0725d8" formatted="false">"Create playlist"</string>
+    <string name="str_cf20ea420992" formatted="false">"Enter a playlist name"</string>
+    <string name="str_840ba2fdaf0f" formatted="false">"Playlist created"</string>
+    <string name="str_94781d2e50f5" formatted="false">"New playlist"</string>
+    <string name="str_8e17cccb7564" formatted="false">"Play playlist"</string>
+    <string name="str_fed607875dc3" formatted="false">"Rename playlist"</string>
+    <string name="str_f370d5cb703f" formatted="false">"Delete playlist"</string>
+    <string name="str_310f39148a2a" formatted="false">"Playlist deleted"</string>
+    <string name="str_c641613da905" formatted="false">"Sort songs"</string>
+    <string name="str_ca9700348cc8" formatted="false">"Title"</string>
+    <string name="str_fa7d27f893ca" formatted="false">"Artist"</string>
+    <string name="str_b9699f9b7723" formatted="false">"Album"</string>
+    <string name="str_90efdec324e0" formatted="false">"Newest"</string>
+    <string name="str_7f9486e57c62" formatted="false">"Longest"</string>
+    <string name="str_c1903c413b94" formatted="false">"Queue"</string>
+    <string name="str_a025b3a76912" formatted="false">"Lyrics"</string>
+    <string name="str_19688e9f1322" formatted="false">"Equalizer"</string>
+    <string name="str_dbbeb97efb34" formatted="false">"Speed"</string>
+    <string name="str_eee1047c6466" formatted="false">"No lyrics found next to this file; put a same-name .lrc file beside it."</string>
+    <string name="str_20f20ac20a28" formatted="false">"Repeat all on"</string>
+    <string name="str_d7bbdfd4dfee" formatted="false">"Repeat one on"</string>
+    <string name="str_45fa3260ab5b" formatted="false">"Repeat off"</string>
+    <string name="str_b2d44caa5a22" formatted="false">"Sleep timer set"</string>
+    <string name="str_d1209a42aa4e" formatted="false">"Turn off sleep timer"</string>
+    <string name="str_fa394cce8e5f" formatted="false">"Music playback speed"</string>
+    <string name="str_2a754d8640bf" formatted="false">"Equalizer is not available on this phone; play a song first and try again."</string>
+    <string name="str_a0ea71521f0f" formatted="false">"Presets"</string>
+    <string name="str_15cab380ffe5" formatted="false">"Experimental music player"</string>
+    <string name="str_543414eb0496" formatted="false">"Experimental music player"</string>
+    <string name="str_421398ccc269" formatted="false">"An experimental music player was added: song/album/artist library, playlists and favorites, background playback and lyrics. If you don't like it, turn it fully off in Settings → Music and all traces disappear."</string>
+    <string name="str_147482001786" formatted="false">"Enable music"</string>
+    <string name="str_cfdf0ac9b71a" formatted="false">"Not now"</string>
+    <string name="str_308161063cc9" formatted="false">"This feature is experimental. Turning it off removes all music UI and restores the app; playlists and favorites are kept in case you turn it back on."</string>
+    <string name="str_822d4d57a1e1" formatted="false">"Enable music player"</string>
+    <string name="str_75cd0ac4e3ea" formatted="false">"Open music library"</string>
+    <string name="str_aaf751da4d25" formatted="false">"Music data"</string>
+    <string name="str_6b4773e8b624" formatted="false">"Delete music data"</string>
+    <string name="str_a9de3134e019" formatted="false">"Playlists, favorites and music playback history will be deleted. Song files on the phone are untouched. Continue?"</string>
+    <string name="str_343d01bcae84" formatted="false">"Delete"</string>
+    <string name="str_4963f08afeb3" formatted="false">"Music data deleted"</string>
+    <string name="str_75a528bfc200" formatted="false">"Deleting data only removes playlists, favorites and playback history; song files stay on the phone."</string>
+    <string name="str_71ee47f227cd" formatted="false">"Music layout: grid"</string>
+    <string name="str_b203efb330c5" formatted="false">"Music layout: list"</string>
+    <string name="str_8cc82346f41b" formatted="false">"Motion and animation"</string>
+    <string name="str_428b3b68e74b" formatted="false">"UI animations"</string>
+    <string name="str_4d44c35eefc0" formatted="false">"Smooth transitions for menus, tabs, buttons and track changes. Turning it off makes every animation instant."</string>
+    <string name="str_436bd2956dd1" formatted="false">"UI style"</string>
+    <string name="str_85b4e2382743" formatted="false">"WinUI 3 is the default; Pixel UI is rounded and tonal, Liquid Glass is translucent and floating. Palettes and dark/light work in all three."</string>
+    <string name="str_24bab7c19d37" formatted="false">"Download"</string>
+    <string name="str_5075c07352c9" formatted="false">"Download file"</string>
+    <string name="str_9135e1e89549" formatted="false">"Downloads"</string>
+    <string name="str_f367c0d9d740" formatted="false">"Checking link…"</string>
+    <string name="str_0eb59ab2d23f" formatted="false">"Download not possible"</string>
+    <string name="str_083d7ca7ddda" formatted="false">"HLS and DASH streams can\'t be downloaded; only direct file links (MP4/WebM/MKV and audio) can."</string>
+    <string name="str_097956ccc613" formatted="false">"File size"</string>
+    <string name="str_6e4d36cc5a0e" formatted="false">"Unknown"</string>
+    <string name="str_424cec121cd1" formatted="false">"Simultaneous connections"</string>
+    <string name="str_92e53ad04984" formatted="false">"Download folder"</string>
+    <string name="str_83a5d9c45714" formatted="false">"Free storage is less than the file size; the download may not finish."</string>
+    <string name="str_86d51aa4e4e4" formatted="false">"Start download"</string>
+    <string name="str_b42cf115eb6b" formatted="false">"Download started"</string>
+    <string name="str_89373f42bbce" formatted="false">"Downloading"</string>
+    <string name="str_401289bc73fc" formatted="false">"Paused"</string>
+    <string name="str_6f126e2474cc" formatted="false">"Done"</string>
+    <string name="str_d904fc219be3" formatted="false">"Failed"</string>
+    <string name="str_600f620b9342" formatted="false">"Canceled"</string>
+    <string name="str_247a06b3cbee" formatted="false">"Queued"</string>
+    <string name="str_d6e26001d5db" formatted="false">"Pause"</string>
+    <string name="str_f7c41ff9d422" formatted="false">"Cancel"</string>
+    <string name="str_2f76e7a1b6e9" formatted="false">"Play file"</string>
+    <string name="str_a489d0c1d979" formatted="false">"Delete download"</string>
+    <string name="str_1d1132ee8063" formatted="false">"Remove from list"</string>
+    <string name="str_6604d3a3ed79" formatted="false">"Delete file too"</string>
+    <string name="str_965faf82faa2" formatted="false">"Open download folder"</string>
+    <string name="str_b415d5fac139" formatted="false">"Couldn\'t open folder"</string>
+    <string name="str_095a21be9d39" formatted="false">"Download connections"</string>
+    <string name="str_4d9f79484e1e" formatted="false">"Download folder saved"</string>
+    <string name="str_3ca2e088e234" formatted="false">"Reset download folder to default"</string>
+    <string name="str_e9efed2048c3" formatted="false">"Direct stream files download with multiple simultaneous connections like IDM; if the server doesn\'t support segmented download or the file is small, it falls back to a single connection. Downloads continue in the background with a notification and can be paused/resumed."</string>
+    <string name="str_6c43d11e1ac4" formatted="false">"Buffer, headers, User-Agent, downloads and history"</string>
+    <string name="str_0d86d52e82f5" formatted="false">"Download in progress"</string>
+    <string name="str_f7f0e5db5eeb" formatted="false">"Automatic log upload"</string>
+    <string name="str_74137cdf5b41" formatted="false">"Upload log online"</string>
+    <string name="str_ef00ba52c678" formatted="false">"Right now"</string>
+    <string name="str_aa3c372c04ba" formatted="false">"Uploading log…"</string>
+    <string name="str_682869c94052" formatted="false">"Log uploaded online"</string>
+    <string name="str_2512904ad6b4" formatted="false">"Online log upload failed"</string>
+    <string name="str_5308c627063b" formatted="false">"With automatic upload on, after a crash only the app\'s technical log is sent on next launch to the default relay server (Cloudflare Worker)."</string>
+    <string name="str_7780450e5704" formatted="false">"Only the app\'s technical log (version, device and internal events) is sent to the default relay server; your files are not sent."</string>
+    <string name="str_f910f3eee6bb" formatted="false">"Send"</string>
+    <string name="str_abb8d1d45c1c" formatted="false">"AI assistant"</string>
+    <string name="str_e27b2eb68e54" formatted="false">"Chat and movie info with your own key"</string>
+    <string name="str_6bc92e1e5a8a" formatted="false">"Provider"</string>
+    <string name="str_6c0f8ce4817b" formatted="false">"Custom service"</string>
+    <string name="str_7b20355222b3" formatted="false">"Key and model"</string>
+    <string name="str_2059b2aa6825" formatted="false">"API key"</string>
+    <string name="str_d5e5ba045063" formatted="false">"Saved"</string>
+    <string name="str_c303d77b3a66" formatted="false">"Not entered"</string>
+    <string name="str_48073d311145" formatted="false">"Enter your API key here"</string>
+    <string name="str_648f41a535f5" formatted="false">"The key is empty"</string>
+    <string name="str_3716eb86b3da" formatted="false">"Key saved"</string>
+    <string name="str_51e5792e3f87" formatted="false">"Delete API key"</string>
+    <string name="str_c6ce70a1c7dc" formatted="false">"The saved key will be removed from this phone and the assistant won\'t work until a new key is entered. Continue?"</string>
+    <string name="str_b1ccfdf5d38e" formatted="false">"Key deleted"</string>
+    <string name="str_cd67b6bb4908" formatted="false">"Model name"</string>
+    <string name="str_e544ccfd72f4" formatted="false">"Leave empty to use the default model"</string>
+    <string name="str_0093e8b57aae" formatted="false">"Service base URL"</string>
+    <string name="str_754421a39c6b" formatted="false">"e.g. https://api.example.com/v1"</string>
+    <string name="str_2d377ad9461b" formatted="false">"Test connection"</string>
+    <string name="str_3163af5a7785" formatted="false">"Enter the key first"</string>
+    <string name="str_ef0eb5adfb5a" formatted="false">"Testing connection…"</string>
+    <string name="str_0ff7440f0fa6" formatted="false">"Assistant connection works"</string>
+    <string name="str_8d35ec3db638" formatted="false">"Chat with the assistant"</string>
+    <string name="str_bfaeb6e02ea2" formatted="false">"Open assistant chat"</string>
+    <string name="str_879d722b875b" formatted="false">"The key stays encrypted on this phone only and is sent only to that provider; no key is built into the app. Usage cost is on your own key."</string>
+    <string name="str_59097054758a" formatted="false">"Get a free Gemini key from aistudio.google.com/apikey. In the player, the AI button in the top bar brings info about the playing movie and a question box."</string>
+    <string name="str_5c5b89d0f30d" formatted="false">"Get a free Gemini key"</string>
+    <string name="str_bc643846fcc7" formatted="false">"Couldn\'t open the browser"</string>
+    <string name="str_4faf8b69e8ce" formatted="false">"Clear chat"</string>
+    <string name="str_224e9c8bf440" formatted="false">"First enter your own API key"</string>
+    <string name="str_947b9371e39a" formatted="false">"The assistant works with your own key, which stays encrypted on this phone only. Get a free Gemini key from aistudio.google.com/apikey and enter it in the assistant settings."</string>
+    <string name="str_3d275898426c" formatted="false">"Assistant settings"</string>
+    <string name="str_87afeee4fda7" formatted="false">"Get a free key"</string>
+    <string name="str_025de3eadf33" formatted="false">"Hi! Ask me about movies, music, or the app itself."</string>
+    <string name="str_59b92f0d6440" formatted="false">"Write your message…"</string>
+    <string name="str_ba4ae75e81c5" formatted="false">"Chat cleared"</string>
+    <string name="str_16e55b338d48" formatted="false">"Writing…"</string>
+    <string name="str_9470ee9bb5d7" formatted="false">"The API key is invalid or the model/service address is wrong; check the assistant settings."</string>
+    <string name="str_f940911def6d" formatted="false">"Provider quota or rate limit reached; try again later."</string>
+    <string name="str_56edece2e0b3" formatted="false">"The provider server returned an error; try again later."</string>
+    <string name="str_73eec51501d8" formatted="false">"The assistant returned an empty reply; try again."</string>
+    <string name="str_e85c231484b9" formatted="false">"Couldn\'t reach the assistant; check your connection."</string>
+    <string name="str_c9f937c2db2f" formatted="false">"Identifying the movie…"</string>
+    <string name="str_16d2263e8e47" formatted="false">"Your question:"</string>
+    <string name="str_97f28fabb67e" formatted="false">"Ask about this movie…"</string>
+    <string name="str_85477076de51" formatted="false">"For movie info, first enter your own API key in the assistant settings. A free Gemini key is available at aistudio.google.com/apikey and stays encrypted on your phone only."</string>
+    <string name="str_e573fc286f05" formatted="false">"Model"</string>
+    <string name="str_25fa1319647a" formatted="false">"Choose model"</string>
+    <string name="str_6b7a19c3785e" formatted="false">"Search models…"</string>
+    <string name="str_517a52e15745" formatted="false">"Refresh model list"</string>
+    <string name="str_00ea71e18baa" formatted="false">"Fetching model list…"</string>
+    <string name="str_29bab9d90051" formatted="false">"Model list updated"</string>
+    <string name="str_ba477748fff5" formatted="false">"No model list fetched yet; enter your key and tap Refresh model list."</string>
+    <string name="str_65a0af736149" formatted="false">"No model matches this search."</string>
+    <string name="str_a347efe44555" formatted="false">"Enter model name manually"</string>
+    <string name="str_f40933fe7c75" formatted="false">"Get a Meta (Muse) key"</string>
+    <string name="str_4dada7cd12" formatted="false">"Featured collection"</string>
+    <string name="str_bd79fc769f" formatted="false">"Featured album"</string>
+    <string name="str_3495418474" formatted="false">"Swipe to see more albums"</string>
+    <string name="str_840d25f311" formatted="false">"Expand mini player"</string>
+    <string name="str_4c463b5ae0" formatted="false">"Collapse mini player"</string>
+    <string name="str_2a0323c19f" formatted="false">"Play album"</string>
+    <string name="str_fcfb1252a7" formatted="false">"Add album to favorites"</string>
+    <string name="str_b6b5e7424f" formatted="false">"Remove album from favorites"</string>
+    <string name="str_ebb41377dd2e" formatted="false">"Your personal player for movies and music. In a few short steps we will set the app up the way you like; every choice can be changed later in Settings."</string>
+    <string name="str_4299c14f4f7d" formatted="false">"Choose the app appearance"</string>
+    <string name="str_8dbe919bbbbe" formatted="false">"Light or dark mode, color palette and interface style; every choice is previewed live on this screen."</string>
+    <string name="str_a23713a6f367" formatted="false">"Color palette"</string>
+    <string name="str_a60bcdd54d07" formatted="false">"Storage access"</string>
+    <string name="str_db3d80c5385d" formatted="false">"So the videos and songs on your phone appear in the app library, Vibe Player needs permission to read media files. Files stay on your phone and are not sent anywhere."</string>
+    <string name="str_59c6c299a29a" formatted="false">"Access granted"</string>
+    <string name="str_08ff11d5cba1" formatted="false">"Access was denied; you can enable it in your phone settings"</string>
+    <string name="str_22ca7105d22a" formatted="false">"Access not granted yet"</string>
+    <string name="str_a07a229e792d" formatted="false">"Permission has not been requested yet"</string>
+    <string name="str_d51b8c48d496" formatted="false">"Grant access"</string>
+    <string name="str_22ee8d67462a" formatted="false">"You can continue without permission and enable it later in your phone settings; the library will just stay empty."</string>
+    <string name="str_e661fa45787f" formatted="false">"There is an experimental music player inside the app: song library, albums and artists, playlists and favorites, background playback and lyrics. If you do not like it, turn it fully off in Settings under Music and all traces disappear."</string>
+    <string name="str_441f30732741" formatted="false">"Enable the music player"</string>
+    <string name="str_6e26beba51a8" formatted="false">"Everything is ready"</string>
+    <string name="str_5715e47d3dbc" formatted="false">"Setup is complete. Here is a summary of your choices; you can change any of them later in Settings."</string>
+    <string name="str_4a8c7291ae6f" formatted="false">"Language"</string>
+    <string name="str_9a47f9462ee9" formatted="false">"Storage permission"</string>
+    <string name="str_0987f148cd03" formatted="false">"Granted"</string>
+    <string name="str_88b86166dcc1" formatted="false">"Not granted"</string>
+    <string name="str_5a27fd078da2" formatted="false">"Interface style"</string>
+    <string name="str_255d214ae9f4" formatted="false">"Setup"</string>
+    <string name="str_5394ec4d82b2" formatted="false">"Run setup again"</string>
+    <string name="str_2a0e8e69a76d" formatted="false">"Language, appearance, storage permission and music"</string>
+    <string name="str_5b97a8925b8b" formatted="false">"Movie info"</string>
+    <string name="str_96fbbf33c96d" formatted="false">"Artist info"</string>
+    <string name="str_5ffc0f0603a7" formatted="false">"Chat"</string>
+    <string name="str_50156220a108" formatted="false">"Fetching photo and links from Wikipedia…"</string>
+    <string name="str_9309f23dd201" formatted="false">"Photo and link source: Wikipedia"</string>
+    <string name="str_65fea775b2b8" formatted="false">"Nothing found on Wikipedia; search links are below."</string>
+    <string name="str_1f95d75983eb" formatted="false">"Wikipedia"</string>
+    <string name="str_88dcd9ff898f" formatted="false">"YouTube trailer"</string>
+    <string name="str_c49d9eb288c6" formatted="false">"YouTube"</string>
+    <string name="str_c284c13afacd" formatted="false">"Ask anything about it."</string>
+    <string name="str_7701dc96216e" formatted="false">"Identifying…"</string>
+    <string name="str_a175034bdbe7" formatted="false">"Ask about this artist…"</string>
+    <string name="str_73aa0c8ed5a5" formatted="false">"From this artist in your library"</string>
+    <string name="str_ce042a89ea00" formatted="false">"This song\'s artist is not stored in the file; for artist info, first enter your own API key in the assistant settings."</string>
+    <string name="str_b55a0a613275" formatted="false">"For artist info, first enter your own API key in the assistant settings. A free Gemini key is available at aistudio.google.com/apikey and stays encrypted on your phone only."</string>
+    <string name="str_e628fc5e54d0" formatted="false">"Fetching photo and links…"</string>
+    <string name="str_09849f9bfd8e" formatted="false">"Photo: Deezer, link: Wikipedia"</string>
+    <string name="str_c400f38c8ef8" formatted="false">"Photo source: Deezer"</string>
+    <string name="str_166ea65de0ed" formatted="false">"Link source: Wikipedia"</string>
+    <string name="str_5435e3c9b660" formatted="false">"No verified photo found; search links are below."</string>
+    <string name="str_a1163001aa01" formatted="false">"Poster: Apple TV (iTunes), link: Wikipedia"</string>
+    <string name="str_a1163002aa02" formatted="false">"Poster source: Apple TV (iTunes)"</string>
+    <string name="str_a1163003aa03" formatted="false">"Poster: TVMaze, link: Wikipedia"</string>
+    <string name="str_a1163004aa04" formatted="false">"Poster source: TVMaze"</string>
+    <string name="str_1170001aa01" formatted="false">"TV mode"</string>
+    <string name="str_1170002aa02" formatted="false">"Home"</string>
+    <string name="str_1170003aa03" formatted="false">"Videos"</string>
+    <string name="str_1170004aa04" formatted="false">"Settings"</string>
+    <string name="str_1170005aa05" formatted="false">"No file picker on this device"</string>
+    <string name="str_de17fa75f78b" formatted="false">"Version and licenses"</string>
+    <string name="str_a26c9aeb0b3" formatted="false">"Motion smoothing"</string>
+    <string name="str_aa92deb840e" formatted="false">"Motion smoothing (Optical Flow)"</string>
+    <string name="str_e6531d8e1a0" formatted="false">"Motion smoothing (Optical Flow) by default"</string>
+    <string name="str_60c2afd0427" formatted="false">"Smooths motion in 24 and 30 fps videos by estimating movement between frames. It does not create new frames; very fast motion may show a slight halo and it uses more battery."</string>
+    <string name="str_b178827f8cd" formatted="false">"Smooths motion in 24 and 30 fps videos by estimating movement between frames. It does not create new frames; very fast motion may show a slight halo and it uses more battery. You can also turn it on or off during playback in the player\'s picture settings."</string>
+</resources>

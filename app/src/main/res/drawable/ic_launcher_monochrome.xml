@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- نسخهٔ تک‌رنگ آیکون (تم اندروید ۱۳+) — حباب Material You با مثلث پخش برش‌خورده -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.72" android:scaleY="0.72" android:pivotX="54" android:pivotY="54">
+    <path android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M30,20c14,-3 30,-3 42,1c12,4 18,14 18,30c0,15 -3,29 -12,37c-9,8 -24,10 -39,9c-15,-1 -27,-6 -32,-17c-5,-11 -4,-27 -1,-41c3,-12 11,-17 24,-19z M43,36c0,-2.6 2.9,-4.2 5.1,-2.9l24,14.2c2.1,1.3 2.1,4.3 0,5.6l-24,14.2c-2.2,1.3 -5.1,-0.3 -5.1,-2.9z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M84,84m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0"/>
+    </group>
+</vector>

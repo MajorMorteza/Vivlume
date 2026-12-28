@@ -1,0 +1,19 @@
+# Build output
+build/
+*/build/
+.gradle/
+.kotlin/
+out/
+*.apk
+*.aab
+
+# Local machine config and secrets (sdk.dir, vibe.log.key)
+local.properties
+*.keystore
+*.jks
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+captures/

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MortezaPlayer" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#062A38</item>
+        <item name="android:statusBarColor">#062A38</item>
+        <item name="android:navigationBarColor">#041E29</item>
+        <item name="android:colorAccent">#D9A441</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="Theme.MortezaPlayer.Fullscreen" parent="Theme.MortezaPlayer">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+    <style name="MortezaSheetAnimation">
+        <item name="android:windowEnterAnimation">@anim/sheet_slide_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_slide_out</item>
+    </style>
+    <style name="MortezaActivityAnimation">
+        <item name="android:activityOpenEnterAnimation">@anim/activity_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/activity_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/activity_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/activity_close_exit</item>
+    </style>
+    <style name="MortezaDialogAnimation">
+        <item name="android:windowEnterAnimation">@anim/dialog_pop_in</item>
+        <item name="android:windowExitAnimation">@anim/dialog_pop_out</item>
+    </style>
+</resources>
