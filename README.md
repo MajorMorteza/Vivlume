@@ -1,4 +1,4 @@
-# Vibe Player 🎬
+# Vivlume 🎬
 
 **English** | [فارسی](README.fa.md)
 
@@ -47,8 +47,8 @@ Grab an APK and install it on Android 8.0 (API 26) or newer. Builds are debug-si
 Requirements: JDK 17+ and the Android SDK (platform 35).
 
 ```bash
-git clone https://github.com/MajorMorteza/Vibe-Player.git
-cd Vibe-Player
+git clone https://github.com/MajorMorteza/Vivlume.git
+cd Vivlume
 echo "sdk.dir=/path/to/android/sdk" > local.properties
 ./gradlew :app:assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:testDebugUnitTest  # unit tests

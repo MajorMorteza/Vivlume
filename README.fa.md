@@ -1,4 +1,4 @@
-# Vibe Player 🎬
+# Vivlume 🎬
 
 [English](README.md) | **فارسی**
 
@@ -77,8 +77,8 @@
 پیش‌نیاز: JDK 17 یا جدیدتر و Android SDK (پلتفرم ۳۵).
 
 ```bash
-git clone https://github.com/MajorMorteza/Vibe-Player.git
-cd Vibe-Player
+git clone https://github.com/MajorMorteza/Vivlume.git
+cd Vivlume
 echo "sdk.dir=/path/to/android/sdk" > local.properties
 ./gradlew :app:assembleDebug      # خروجی: app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:testDebugUnitTest  # تست‌های واحد

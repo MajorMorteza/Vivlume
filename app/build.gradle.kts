@@ -18,7 +18,7 @@ val isBuild = gradle.startParameter.taskNames.any { t ->
 if (isBuild) {
     buildNumber += 1
     versionProps.setProperty("BUILD_NUMBER", buildNumber.toString())
-    versionPropsFile.outputStream().use { versionProps.store(it, "Vibe Player build counter (0.0.N)") }
+    versionPropsFile.outputStream().use { versionProps.store(it, "Vivlume build counter (0.0.N)") }
 }
 val appVersionName = "0.0.${buildNumber.coerceAtLeast(1)}"
 
@@ -31,11 +31,11 @@ val localProps = Properties().apply {
 val vibeLogKey: String = (localProps.getProperty("vibe.log.key") ?: System.getenv("VIBE_LOG_KEY") ?: "").trim()
 val appVersionCode = 58 + buildNumber.coerceAtLeast(1)
 android {
-    namespace = "com.morteza.player"
+    namespace = "com.morteza.vivlume"
     compileSdk = 35
     buildToolsVersion = "35.0.0"
     defaultConfig {
-        applicationId = "com.morteza.player"
+        applicationId = "com.morteza.vivlume"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode

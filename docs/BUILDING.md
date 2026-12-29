@@ -1,4 +1,4 @@
-# Building Vibe Player
+# Building Vivlume
 
 ## Requirements
 - JDK 17 or newer (the code targets Java 17 bytecode)

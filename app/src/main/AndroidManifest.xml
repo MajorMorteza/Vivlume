@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <!-- برای پیدا کردن تلگرام هنگام «ارسال لاگ برای موسی» (نسخهٔ ۱٫۶٫۱) -->
+    <!-- برای پیدا کردن تلگرام هنگام «ارسال لاگ به سازنده» (نسخهٔ ۱٫۶٫۱) -->
     <queries>
         <package android:name="org.telegram.messenger" />
         <package android:name="org.telegram.messenger.web" />
@@ -27,12 +27,12 @@
         </intent>
     </queries>
     <application
-        android:label="Vibe Player"
+        android:label="Vivlume"
         android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.MortezaPlayer"
+        android:theme="@style/Theme.Vivlume"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -62,7 +62,7 @@
         <activity android:name=".PlayerActivity" android:exported="true"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:theme="@style/Theme.MortezaPlayer.Fullscreen">
+            android:theme="@style/Theme.Vivlume.Fullscreen">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
