@@ -636,4 +636,5 @@
     <string name="str_4dbc67914728" formatted="false">"Edge-aware upscaling to screen size + RCAS sharpening; best for 480p and 720p. With motion smoothing on, sharpening only"</string>
     <string name="str_fbf324ea334a" formatted="false">"AI upscaling"</string>
     <string name="str_15051fb92495" formatted="false">"Not available: FSR 4 runs only on AMD desktop graphics cards and has no Android version"</string>
+    <string name="str_8bbf96047c" formatted="false">"GitHub repository"</string>
 </resources>

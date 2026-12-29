@@ -1,0 +1,1689 @@
+package com.vivlume.media
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class PlayerTest {
+    @Test fun timeFormat() {
+        assertEquals("0:00", TimeFmt.format(0))
+        assertEquals("1:05", TimeFmt.format(65_000))
+        assertEquals("1:01:01", TimeFmt.format(3_661_000))
+        assertEquals("-0:10", TimeFmt.formatSigned(-10_000))
+        assertEquals("+1:30", TimeFmt.formatSigned(90_000))
+    }
+
+    @Test fun parse3dCube() {
+        // 2x2x2 identity LUT; red fastest
+        val text = """
+            TITLE "identity"
+            LUT_3D_SIZE 2
+            0 0 0
+            1 0 0
+            0 1 0
+            1 1 0
+            0 0 1
+            1 0 1
+            0 1 1
+            1 1 1
+        """.trimIndent()
+        val lut = LutParser.parse(text)
+        assertEquals(2, lut.size)
+        assertEquals(0xFF000000.toInt(), lut.cube[0][0][0])
+        assertEquals(0xFFFF0000.toInt(), lut.cube[1][0][0])
+        assertEquals(0xFF00FF00.toInt(), lut.cube[0][1][0])
+        assertEquals(0xFF0000FF.toInt(), lut.cube[0][0][1])
+        assertEquals(0xFFFFFFFF.toInt(), lut.cube[1][1][1])
+    }
+
+    @Test fun parse1dCubeExpands() {
+        val text = "LUT_1D_SIZE 2\n0 0 0\n1 1 1\n"
+        val lut = LutParser.parse(text)
+        assertEquals(32, lut.size)
+        assertEquals(0xFF000000.toInt(), lut.cube[0][0][0])
+        assertEquals(0xFFFFFFFF.toInt(), lut.cube[31][31][31])
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun parseRejectsGarbage() { LutParser.parse("hello world") }
+
+    // ---------- نسخهٔ ۱٫۲ ----------
+    @Test fun colorMatrixIdentityAtZero() {
+        val m = MutableColorMatrix.colorMatrix(0f, 0f, 0f)
+        for (i in 0..3) for (j in 0..3) {
+            assertEquals(if (i == j) 1f else 0f, m[j * 4 + i], 0.001f)
+        }
+    }
+
+    @Test fun colorMatrixSaturationMinus100IsGray() {
+        val m = MutableColorMatrix.colorMatrix(0f, 0f, -100f)
+        // هر سه سطر خروجی برابر ضرایب روشنایی‌اند
+        for (col in 0..2) {
+            assertEquals(m[col * 4 + 0], m[col * 4 + 1], 0.001f)
+            assertEquals(m[col * 4 + 1], m[col * 4 + 2], 0.001f)
+        }
+        assertEquals(0.2126f, m[0], 0.001f)
+    }
+
+    @Test fun colorMatrixBrightnessScales() {
+        val m = MutableColorMatrix.colorMatrix(100f, 0f, 0f)
+        assertEquals(2f, m[0], 0.001f)
+        assertEquals(0f, m[12], 0.001f)
+    }
+
+    @Test fun aspectScaleModes() {
+        // صفحه ۱۹۲۰×۱۰۸۰، ویدیوی ۴:۳ در حالت برازش ۱۴۴۰×۱۰۸۰
+        val (dw, dh) = AspectMath.fitSize(1920, 1080, 640, 480)
+        assertEquals(1440, dw); assertEquals(1080, dh)
+        assertEquals(1f to 1f, AspectMath.scale(AspectMath.MODE_FIT, 1920, 1080, dw, dh))
+        val fill = AspectMath.scale(AspectMath.MODE_FILL, 1920, 1080, dw, dh)
+        assertEquals(1920f / 1440f, fill.first, 0.001f)
+        assertEquals(fill.first, fill.second, 0.001f)
+        val stretch = AspectMath.scale(AspectMath.MODE_STRETCH, 1920, 1080, dw, dh)
+        assertEquals(1920f / 1440f, stretch.first, 0.001f)
+        assertEquals(1f, stretch.second, 0.001f)
+        // اجباری ۱۶:۹ روی همان ویدیو: خروجی باید دقیقاً ۱۹۲۰×۱۰۸۰ شود
+        val forced = AspectMath.scale(AspectMath.MODE_16_9, 1920, 1080, dw, dh)
+        assertEquals(1920f, dw * forced.first, 0.5f)
+        assertEquals(1080f, dh * forced.second, 0.5f)
+        // اجباری ۴:۳ برای ویدیوی ۱۶:۹
+        val (dw2, dh2) = AspectMath.fitSize(1920, 1080, 1920, 1080)
+        val forced43 = AspectMath.scale(AspectMath.MODE_4_3, 1920, 1080, dw2, dh2)
+        assertEquals(1440f, dw2 * forced43.first, 0.5f)
+        assertEquals(1080f, dh2 * forced43.second, 0.5f)
+    }
+
+    @Test fun aspectOriginalMode() {
+        // ویدیوی ۹۶۰×۷۲۰ روی صفحهٔ ۲۴۰۰×۱۰۸۰: برازش ۱۴۴۰×۱۰۸۰،
+        // اندازهٔ اصلی باید دقیقاً به ۹۶۰×۷۲۰ برگردد
+        val (dw, dh) = AspectMath.fitSize(2400, 1080, 960, 720)
+        assertEquals(1440, dw); assertEquals(1080, dh)
+        val s = AspectMath.scale(AspectMath.MODE_ORIGINAL, 2400, 1080, dw, dh, 960, 720)
+        assertEquals(960f, dw * s.first, 0.5f)
+        assertEquals(720f, dh * s.second, 0.5f)
+        // بدون اندازهٔ بومی، مقیاس خنثی است
+        assertEquals(1f to 1f, AspectMath.scale(AspectMath.MODE_ORIGINAL, 2400, 1080, dw, dh))
+    }
+
+    @Test fun aspectModesPortraitAndLandscape() {
+        // همهٔ حالت‌ها در هر دو جهت صفحه و برای ویدیوهای مختلف باید
+        // مقیاس معتبر و (جز برازش) متفاوت از حالت برازش بدهند
+        val screens = listOf(2400 to 1080, 1080 to 2400) // افقی و عمودی
+        val videos = listOf(1920 to 1080, 960 to 720, 720 to 1280, 1280 to 544)
+        for ((vw, vh) in screens) for ((vidW, vidH) in videos) {
+            val (dw, dh) = AspectMath.fitSize(vw, vh, vidW, vidH)
+            assertTrue(dw in 1..vw && dh in 1..vh)
+            val fit = AspectMath.scale(AspectMath.MODE_FIT, vw, vh, dw, dh, vidW, vidH)
+            assertEquals(1f to 1f, fit)
+            val fill = AspectMath.scale(AspectMath.MODE_FILL, vw, vh, dw, dh, vidW, vidH)
+            // پر کردن: هر دو بُعد خروجی حداقل به اندازهٔ صفحه و نسبت حفظ‌شده
+            assertTrue(dw * fill.first >= vw - 0.5f && dh * fill.second >= vh - 0.5f)
+            assertEquals(fill.first, fill.second, 0.001f)
+            val zoom = AspectMath.scale(AspectMath.MODE_ZOOM, vw, vh, dw, dh, vidW, vidH)
+            assertTrue(zoom.first > fill.first)
+            val stretch = AspectMath.scale(AspectMath.MODE_STRETCH, vw, vh, dw, dh, vidW, vidH)
+            assertEquals(vw.toFloat(), dw * stretch.first, 0.5f)
+            assertEquals(vh.toFloat(), dh * stretch.second, 0.5f)
+            for ((mode, target) in listOf(
+                AspectMath.MODE_16_9 to 16f / 9f, AspectMath.MODE_4_3 to 4f / 3f)) {
+                val s = AspectMath.scale(mode, vw, vh, dw, dh, vidW, vidH)
+                val outW = dw * s.first; val outH = dh * s.second
+                assertEquals(target, outW / outH, 0.01f)
+                assertTrue(outW <= vw + 0.5f && outH <= vh + 0.5f)
+            }
+            val orig = AspectMath.scale(AspectMath.MODE_ORIGINAL, vw, vh, dw, dh, vidW, vidH)
+            assertEquals(vidW.toFloat(), dw * orig.first, 0.5f)
+            assertEquals(vidH.toFloat(), dh * orig.second, 0.5f)
+        }
+    }
+
+    @Test fun aspectInvalidInputsAreNeutral() {
+        assertEquals(1f to 1f, AspectMath.scale(AspectMath.MODE_FILL, 0, 1080, 100, 100))
+        assertEquals(1f to 1f, AspectMath.scale(AspectMath.MODE_ZOOM, 1920, 1080, 0, 100))
+        assertEquals(1920 to 1080, AspectMath.fitSize(1920, 1080, 0, 0))
+    }
+
+    private data class FakeVideo(val title: String, val size: Long, val date: Long)
+
+    @Test fun videoSortModes() {
+        val items = listOf(
+            FakeVideo("b.mp4", 300, 30), FakeVideo("A.mp4", 100, 10), FakeVideo("c.mp4", 200, 20))
+        fun sorted(mode: Int) = VideoSort.sort(items, mode, { it.title }, { it.size }, { it.date })
+            .map { it.title }
+        assertEquals(listOf("A.mp4", "b.mp4", "c.mp4"), sorted(VideoSort.NAME_ASC))
+        assertEquals(listOf("c.mp4", "b.mp4", "A.mp4"), sorted(VideoSort.NAME_DESC))
+        assertEquals(listOf("b.mp4", "c.mp4", "A.mp4"), sorted(VideoSort.SIZE_DESC))
+        assertEquals(listOf("A.mp4", "c.mp4", "b.mp4"), sorted(VideoSort.SIZE_ASC))
+        assertEquals(listOf("b.mp4", "c.mp4", "A.mp4"), sorted(VideoSort.DATE_DESC))
+        assertEquals(listOf("A.mp4", "c.mp4", "b.mp4"), sorted(VideoSort.DATE_ASC))
+    }
+
+    @Test fun delayFormatting() {
+        assertEquals("0 ms", TimeFmt.formatDelayMs(0))
+        assertEquals("+500 ms", TimeFmt.formatDelayMs(500))
+        assertEquals("-200 ms", TimeFmt.formatDelayMs(-200))
+        assertEquals("+1.5 s", TimeFmt.formatDelayMs(1500))
+        assertEquals("-2.0 s", TimeFmt.formatDelayMs(-2000))
+    }
+
+    @Test fun palettesAreDistinct() {
+        assertTrue(Palettes.all.size >= 6)
+        assertEquals(Palettes.all.size, Palettes.all.map { it.id }.toSet().size)
+        assertEquals("morteza", Palettes.byId("ناموجود").id)
+    }
+
+    @Test fun colorMatrixNeutralIsNoOp() {
+        // نسخهٔ ۱٫۳: تنظیم خنثی نباید خط لولهٔ GL بسازد (رفع خطای پخش ۱٫۲)
+        val m = MutableColorMatrix()
+        assertTrue(m.isNeutral())
+        assertTrue(m.isNoOp(1920, 1080))
+        m.contrast = 10f
+        assertTrue(!m.isNeutral())
+        assertTrue(!m.isNoOp(1920, 1080))
+        val lut = MutableLut()
+        assertTrue(lut.isNoOp(1920, 1080))
+    }
+
+    @Test fun blendIntensityZeroIsIdentity() {
+        val text = "LUT_3D_SIZE 2\n" + "1 1 1\n".repeat(8)
+        val lut = LutParser.parse(text)
+        val blended = LutParser.blendWithIdentity(lut, 0f)
+        assertEquals(0xFF000000.toInt(), blended[0][0][0])
+        assertEquals(0xFFFFFFFF.toInt(), blended[1][1][1])
+    }
+
+    // ---------- نسخهٔ ۱٫۴: ترکیب زنجیرهٔ افکت ----------
+    @Test fun effectChainNeutralIsEmpty() {
+        val c = EffectChain.compose(0f, 0f, 0f, lutActive = false)
+        assertTrue(c.isEmpty)
+        assertTrue(!c.includeMatrix && !c.includeLut)
+    }
+
+    @Test fun effectChainAdjustmentsOnlyHasNoLut() {
+        // باگ لاگ مرتضی: تغییر کنتراست بدون LUT نباید افکت LUT داشته باشد
+        val c = EffectChain.compose(0f, 30f, 0f, lutActive = false)
+        assertTrue(c.includeMatrix)
+        assertTrue(!c.includeLut)
+        assertTrue(!c.isEmpty)
+    }
+
+    @Test fun effectChainLutOnlyHasNoMatrix() {
+        val c = EffectChain.compose(0f, 0f, 0f, lutActive = true)
+        assertTrue(!c.includeMatrix)
+        assertTrue(c.includeLut)
+    }
+
+    @Test fun effectChainBothActive() {
+        val c = EffectChain.compose(10f, -20f, 15f, lutActive = true)
+        assertTrue(c.includeMatrix && c.includeLut)
+    }
+
+    @Test fun effectChainResetReturnsToEmpty() {
+        // بازنشانی: تنظیمات صفر و LUT خاموش ← زنجیره خالی
+        val before = EffectChain.compose(40f, 40f, 40f, lutActive = true)
+        assertTrue(!before.isEmpty)
+        val after = EffectChain.compose(0f, 0f, 0f, lutActive = false)
+        assertTrue(after.isEmpty)
+        // خاموش‌کردن LUT با تنظیم فعال ← فقط ماتریس
+        val lutOff = EffectChain.compose(40f, 0f, 0f, lutActive = false)
+        assertTrue(lutOff.includeMatrix && !lutOff.includeLut)
+    }
+
+    // ---------- نسخهٔ ۱٫۷٫۱: آماده‌سازی خط لولهٔ افکت قبل از prepare ----------
+    @Test fun effectPipelineNeutralStartPrimesEmptyBeforePrepare() {
+        // باگ استریم مرتضی: شروع خنثی نباید صدای setVideoEffects قبل
+        // از prepare را حذف کند؛ وگرنه فعال‌سازی وسط پخش بی‌اثر است
+        val empty = EffectChain.compose(0f, 0f, 0f, lutActive = false)
+        val d = EffectPipeline.decide(
+            primedBeforePrepare = false, installed = null,
+            desired = empty, beforePrepare = true
+        )
+        assertEquals(EffectPipeline.Action.PRIME_EMPTY, d.action)
+        assertTrue(!d.needsReprepare)
+    }
+
+    @Test fun effectPipelineNonNeutralStartInstallsBeforePrepare() {
+        val lutOnly = EffectChain.compose(0f, 0f, 0f, lutActive = true)
+        val d = EffectPipeline.decide(
+            primedBeforePrepare = false, installed = null,
+            desired = lutOnly, beforePrepare = true
+        )
+        assertEquals(EffectPipeline.Action.INSTALL, d.action)
+        assertTrue(!d.needsReprepare)
+    }
+
+    @Test fun effectPipelineMidPlaybackEnableAfterPrimingInstallsLive() {
+        // سناریوی لاگ: استریم خنثی شروع شد (خط لوله آماده)، بعد LUT
+        // بلاک‌باستر و تنظیم رنگ وسط پخش فعال شدند ← نصب زنده، بدون
+        // prepare دوباره
+        val lutOnly = EffectChain.compose(0f, 0f, 0f, lutActive = true)
+        val d1 = EffectPipeline.decide(
+            primedBeforePrepare = true, installed = null,
+            desired = lutOnly, beforePrepare = false
+        )
+        assertEquals(EffectPipeline.Action.INSTALL, d1.action)
+        assertTrue(!d1.needsReprepare)
+        val both = EffectChain.compose(50f, 38f, 73f, lutActive = true)
+        val d2 = EffectPipeline.decide(
+            primedBeforePrepare = true, installed = lutOnly,
+            desired = both, beforePrepare = false
+        )
+        assertEquals(EffectPipeline.Action.INSTALL, d2.action)
+        assertTrue(!d2.needsReprepare)
+        // تعویض پریست با همان ترکیب: صدای اضافه لازم نیست (مقادیر mutable)
+        val d3 = EffectPipeline.decide(
+            primedBeforePrepare = true, installed = both,
+            desired = both, beforePrepare = false
+        )
+        assertEquals(EffectPipeline.Action.NONE, d3.action)
+    }
+
+    @Test fun effectPipelineMidPlaybackEnableWithoutPrimingNeedsReprepare() {
+        val both = EffectChain.compose(50f, 38f, 73f, lutActive = true)
+        val d = EffectPipeline.decide(
+            primedBeforePrepare = false, installed = null,
+            desired = both, beforePrepare = false
+        )
+        assertEquals(EffectPipeline.Action.INSTALL, d.action)
+        assertTrue(d.needsReprepare)
+    }
+
+    @Test fun effectPipelineResetRemovesAndNeutralStaysIdle() {
+        val both = EffectChain.compose(50f, 38f, 73f, lutActive = true)
+        val empty = EffectChain.compose(0f, 0f, 0f, lutActive = false)
+        val remove = EffectPipeline.decide(
+            primedBeforePrepare = true, installed = both,
+            desired = empty, beforePrepare = false
+        )
+        assertEquals(EffectPipeline.Action.REMOVE, remove.action)
+        val idle = EffectPipeline.decide(
+            primedBeforePrepare = true, installed = null,
+            desired = empty, beforePrepare = false
+        )
+        assertEquals(EffectPipeline.Action.NONE, idle.action)
+    }
+
+    @Test fun cubeToPixelsHaldLayout() {
+        val cube = MutableLut.identityCube(2)
+        val pixels = LutParser.cubeToPixels(cube)
+        assertEquals(8, pixels.size)
+        // چیدمان HALD: شاخص = B + N*(G + N*R)
+        assertEquals(cube[0][0][0], pixels[0])
+        assertEquals(cube[0][0][1], pixels[1])
+        assertEquals(cube[0][1][0], pixels[2])
+        assertEquals(cube[1][0][0], pixels[4])
+        assertEquals(cube[1][1][1], pixels[7])
+        assertEquals(0xFFFFFFFF.toInt(), pixels[7])
+    }
+
+    // ---------- نسخهٔ ۱٫۴: استریم URL ----------
+    @Test fun streamUrlValidation() {
+        assertTrue(StreamUrl.validate("https://example.com/movie.mp4") is StreamUrl.Result.Ok)
+        assertTrue(StreamUrl.validate("http://192.168.1.2:8080/live.m3u8") is StreamUrl.Result.Ok)
+        assertTrue(StreamUrl.validate("") is StreamUrl.Result.Error)
+        assertTrue(StreamUrl.validate("   ") is StreamUrl.Result.Error)
+        assertTrue(StreamUrl.validate("ftp://example.com/movie.mp4") is StreamUrl.Result.Error)
+        assertTrue(StreamUrl.validate("example.com/movie.mp4") is StreamUrl.Result.Error)
+        assertTrue(StreamUrl.validate("https://exa mple.com/movie.mp4") is StreamUrl.Result.Error)
+        assertTrue(StreamUrl.validate("https:///movie.mp4") is StreamUrl.Result.Error)
+    }
+
+    @Test fun streamUrlKindDetection() {
+        assertEquals(StreamUrl.Kind.HLS, StreamUrl.kindOf("https://x.com/live/stream.m3u8"))
+        assertEquals(StreamUrl.Kind.HLS, StreamUrl.kindOf("https://x.com/live/stream.m3u8?token=abc"))
+        assertEquals(StreamUrl.Kind.DASH, StreamUrl.kindOf("https://x.com/movie/manifest.mpd"))
+        assertEquals(StreamUrl.Kind.PROGRESSIVE, StreamUrl.kindOf("https://x.com/movie.mp4"))
+        assertEquals(StreamUrl.Kind.PROGRESSIVE, StreamUrl.kindOf("https://x.com/watch?v=123"))
+        val ok = StreamUrl.validate("https://x.com/a/b/My%20Movie.mp4") as StreamUrl.Result.Ok
+        assertEquals("My Movie.mp4", ok.title)
+    }
+
+    @Test fun streamHeadersParsing() {
+        val headers = StreamHeaders.parse(
+            "Referer: https://example.com/\n" +
+                "Authorization: Bearer abc:123\n" +
+                "# comment\n" +
+                "\n" +
+                "bad line without colon\n" +
+                "X-Custom:value\n" +
+                ": empty-name\n" +
+                "Empty-Value:\n"
+        )
+        assertEquals(3, headers.size)
+        assertEquals("https://example.com/", headers["Referer"])
+        assertEquals("Bearer abc:123", headers["Authorization"])
+        assertEquals("value", headers["X-Custom"])
+        assertTrue(StreamHeaders.parse("").isEmpty())
+    }
+
+    // ---------- نسخهٔ ۱٫۵: پریست‌های LUT داخلی ----------
+    @Test fun lutPresetsCountAndUniqueIds() {
+        // ۸ پریست اولیه + ۱۲ سبک فیلمی + ۱۶ پک CC0
+        assertEquals(36, LutPresets.presets.size)
+        assertEquals(36, LutPresets.presets.map { it.id }.toSet().size)
+        assertEquals(16, LutPresets.presets.count { it.assetPath != null })
+        assertTrue(LutPresets.presets.all { it.nameFa.isNotBlank() && it.nameEn.isNotBlank() })
+    }
+
+    @Test fun lutPresetTransformsAreDistinctAndClamped() {
+        val samples = listOf(
+            floatArrayOf(0.2f, 0.4f, 0.6f),
+            floatArrayOf(0.8f, 0.5f, 0.3f),
+            floatArrayOf(0.1f, 0.1f, 0.1f),
+            floatArrayOf(0.9f, 0.9f, 0.9f)
+        )
+        val signatures = HashSet<String>()
+        for (preset in LutPresets.presets.filter { it.transform != null }) {
+            val sig = StringBuilder()
+            for (sample in samples) {
+                val out = preset.transform!!(sample[0], sample[1], sample[2])
+                for (v in out) {
+                    assertTrue("${preset.id} out of range: $v", v in -0.15f..1.15f)
+                    sig.append((v * 255).toInt()).append(',')
+                }
+            }
+            assertTrue("duplicate preset look: ${preset.id}", signatures.add(sig.toString()))
+        }
+        assertEquals(20, signatures.size)
+    }
+
+    @Test fun lutPresetGeneratedCube() {
+        val preset = LutPresets.byId("blockbuster")!!
+        val lut = LutPresets.generate(preset, size = 17)
+        assertEquals(17, lut.size)
+        // مشکی تقریباً مشکی و سفید تقریباً سفید می‌ماند
+        val black = lut.cube[0][0][0]
+        val white = lut.cube[16][16][16]
+        assertTrue(((black shr 16) and 0xFF) < 40)
+        assertTrue(((white shr 16) and 0xFF) > 215)
+        // شدت صفر = هویت
+        val identity = LutParser.blendWithIdentity(lut, 0f)
+        assertEquals(0xFF000000.toInt(), identity[0][0][0])
+        assertEquals(0xFFFFFFFF.toInt(), identity[16][16][16])
+    }
+
+    @Test fun lutSourceSelectionLogic() {
+        // مهاجرت از ۱٫۴: فایل فعال ← سفارشی
+        assertEquals(LutPresets.SOURCE_CUSTOM,
+            LutPresets.effectiveSource("", legacyEnabled = true, hasCustom = true))
+        assertEquals(LutPresets.SOURCE_NONE,
+            LutPresets.effectiveSource("", legacyEnabled = false, hasCustom = true))
+        assertEquals(LutPresets.SOURCE_NONE,
+            LutPresets.effectiveSource("", legacyEnabled = true, hasCustom = false))
+        // انتخاب ذخیره‌شدهٔ پریست
+        assertEquals("preset:film-noir",
+            LutPresets.effectiveSource("preset:film-noir", legacyEnabled = false, hasCustom = false))
+        assertEquals("preset:clipabay-sepia",
+            LutPresets.effectiveSource("preset:clipabay-sepia", legacyEnabled = false, hasCustom = false))
+        // پریست ناشناخته و سفارشیِ بدون فایل ← بدون LUT
+        assertEquals(LutPresets.SOURCE_NONE,
+            LutPresets.effectiveSource("preset:unknown", legacyEnabled = false, hasCustom = false))
+        assertEquals(LutPresets.SOURCE_NONE,
+            LutPresets.effectiveSource(LutPresets.SOURCE_CUSTOM, legacyEnabled = true, hasCustom = false))
+        assertEquals(LutPresets.SOURCE_NONE,
+            LutPresets.effectiveSource(LutPresets.SOURCE_NONE, legacyEnabled = true, hasCustom = true))
+        // نام نمایشی
+        assertEquals("خاموش", LutPresets.displayNameFa(LutPresets.SOURCE_NONE, ""))
+        assertEquals("my.cube", LutPresets.displayNameFa(LutPresets.SOURCE_CUSTOM, "my.cube"))
+        assertTrue(LutPresets.displayNameFa("preset:western", "").contains("Western"))
+    }
+
+    // ---------- نسخهٔ ۱٫۶: پوشه‌ها، چینش، زبان ----------
+    private data class FakeLib(val title: String, val folder: String, val size: Long)
+
+    @Test fun folderGrouping() {
+        val items = listOf(
+            FakeLib("a.mp4", "Movies", 10), FakeLib("b.mp4", "Camera", 20),
+            FakeLib("c.mp4", "Movies", 30), FakeLib("d.mp4", "", 40),
+            FakeLib("e.mp4", "camera", 50))
+        val groups = LibraryBrowse.groupByFolder(items) { it.folder }
+        // مرتب بر اساس نام پوشه؛ گروه خالی اول؛ ترتیب داخل گروه حفظ می‌شود
+        assertEquals(listOf("", "Camera", "camera", "Movies"), groups.map { it.folder })
+        assertEquals(listOf("a.mp4", "c.mp4"),
+            groups.first { it.folder == "Movies" }.items.map { it.title })
+        assertEquals(40L, groups.first { it.folder == "Movies" }.items.sumOf { it.size })
+        assertTrue(LibraryBrowse.groupByFolder(emptyList<FakeLib>()) { it.folder }.isEmpty())
+    }
+
+    @Test fun sizeAndDateFormatting() {
+        assertEquals("", LibraryBrowse.formatSize(0))
+        assertEquals("512 B", LibraryBrowse.formatSize(512))
+        assertEquals("2 KB", LibraryBrowse.formatSize(2048))
+        assertEquals("1.5 MB", LibraryBrowse.formatSize(1536 * 1024))
+        assertEquals("2.00 GB", LibraryBrowse.formatSize(2L * 1024 * 1024 * 1024))
+        assertEquals("", LibraryBrowse.formatDate(0))
+        assertTrue(LibraryBrowse.formatDate(1_700_000_000).matches(Regex("\\d{4}/\\d{2}/\\d{2}")))
+    }
+
+    @Test fun languageTranslation() {
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.FA
+            assertEquals("تنظیمات برنامه", L10n.t("تنظیمات برنامه"))
+            assertEquals("۵ ثانیه", L10n.t("۵ ثانیه"))
+            L10n.lang = L10n.EN
+            assertEquals("App settings", L10n.t("تنظیمات برنامه"))
+            assertEquals("Local", L10n.t("پخش محلی"))
+            assertEquals("Folders", L10n.t("پوشه‌ها"))
+            // متن ترکیبی با عبارت شناخته‌شده
+            assertEquals("10 sec", L10n.t("10 ثانیه"))
+            assertEquals("Aspect ratio: Fit", L10n.t("نسبت تصویر: برازش"))
+            assertEquals("Brightness 50%", L10n.t("روشنایی 50٪"))
+            // متن ترکیبی «عنوان: مقدار» با عنوان چندکلمه‌ای (0.0.2)
+            assertEquals("Contrast: 0", L10n.t("کنتراست: 0"))
+            assertEquals("Saturation: -12", L10n.t("اشباع رنگ: -12"))
+            assertFalse(L10n.t("روشنایی تصویر: 0").contains("تصویر"))
+            // متن ناشناخته دست نمی‌خورد (نام فایل ویدیو)
+            assertEquals("My Movie 2026.mp4", L10n.t("My Movie 2026.mp4"))
+            assertEquals(android.view.View.LAYOUT_DIRECTION_LTR, L10n.dir)
+        } finally {
+            L10n.lang = before
+        }
+    }
+
+    @Test fun browseStateConstants() {
+        assertEquals(0, LibraryBrowse.BROWSE_ALL)
+        assertEquals(1, LibraryBrowse.BROWSE_FOLDERS)
+        assertEquals(0, LibraryBrowse.LAYOUT_GRID)
+        assertEquals(1, LibraryBrowse.LAYOUT_LIST)
+        assertEquals(0, LibraryBrowse.TAB_LOCAL)
+        assertEquals(1, LibraryBrowse.TAB_STREAM)
+    }
+
+    // نسخهٔ ۱٫۶٫۳: آیکون چینش کنار سورت، با لمس بین دو ستونه و لیست جابه‌جا می‌شود
+    @Test fun layoutToggleIcon() {
+        assertEquals(LibraryBrowse.LAYOUT_LIST,
+            LibraryBrowse.nextLayoutMode(LibraryBrowse.LAYOUT_GRID))
+        assertEquals(LibraryBrowse.LAYOUT_GRID,
+            LibraryBrowse.nextLayoutMode(LibraryBrowse.LAYOUT_LIST))
+        // مقدار نامعتبر هم به حالت معتبر برمی‌گردد
+        assertEquals(LibraryBrowse.LAYOUT_GRID, LibraryBrowse.nextLayoutMode(99))
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.EN
+            assertEquals("Video layout", L10n.t("چینش ویدیوها"))
+            assertEquals("Watch your videos in your own colors.",
+                L10n.t("ویدیوهات رو با رنگ دلخواه خودت ببین."))
+        } finally {
+            L10n.lang = before
+        }
+    }
+
+    // نسخهٔ ۱٫۶٫۱: ارسال لاگ به سازنده
+    @Test fun logShareFileName() {
+        assertEquals("vivlume-log-1.6.1-20261219235100.txt",
+            LogShare.fileName("1.6.1", "20261219-235100"))
+        // نسخهٔ عجیب/خالی نام فایل را خراب نمی‌کند
+        assertEquals("vivlume-log-x-20261219.txt",
+            LogShare.fileName("", "2026-12-19"))
+        assertTrue(LogShare.fileName("1.6 beta/2", "20261219").endsWith(".txt"))
+        assertFalse(LogShare.fileName("1.6 beta/2", "20261219").contains("/"))
+        assertFalse(LogShare.fileName("1.6 beta/2", "20261219").contains(" "))
+    }
+
+    @Test fun logShareHeaderAndFileText() {
+        val header = LogShare.header("1.6.1", "Xiaomi", "M2010J19SG", "12", 31,
+            "2026-12-19 23:51:00")
+        assertTrue(header.contains("Vivlume 1.6.1"))
+        assertTrue(header.contains("Xiaomi M2010J19SG"))
+        assertTrue(header.contains("اندروید: 12 (API 31)"))
+        assertTrue(header.contains("2026-12-19 23:51:00"))
+        // بدون خطای جاری، فایل همان خروجی لاگ است
+        assertEquals("LOG", LogShare.fileText("LOG", null))
+        assertEquals("LOG", LogShare.fileText("LOG", "  "))
+        // با خطای جاری، خطا بالای لاگ کامل می‌نشیند
+        val withError = LogShare.fileText("LOG", "ERROR_CODE_X")
+        assertTrue(withError.startsWith("خطای جاری:"))
+        assertTrue(withError.contains("ERROR_CODE_X"))
+        assertTrue(withError.endsWith("LOG"))
+    }
+
+    @Test fun logShareTelegramPick() {
+        assertEquals("org.telegram.messenger",
+            LogShare.pickTelegram(setOf("org.thunderdog.challegram", "org.telegram.messenger")))
+        assertEquals("org.telegram.messenger.web",
+            LogShare.pickTelegram(setOf("org.telegram.messenger.web")))
+        assertEquals("org.thunderdog.challegram",
+            LogShare.pickTelegram(setOf("org.thunderdog.challegram", "com.example.other")))
+        assertNull(LogShare.pickTelegram(emptySet()))
+        assertNull(LogShare.pickTelegram(setOf("com.whatsapp")))
+        assertEquals("لاگ Vivlume", LogShare.CAPTION)
+        assertEquals("text/plain", LogShare.MIME)
+    }
+
+    @Test fun logShareButtonTranslation() {
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.FA
+            assertEquals("ارسال لاگ به سازنده", L10n.t("ارسال لاگ به سازنده"))
+            L10n.lang = L10n.EN
+            assertEquals("Send log to the developer", L10n.t("ارسال لاگ به سازنده"))
+            assertEquals("Pick the developer’s chat and tap send",
+                L10n.t("چت سازنده رو انتخاب کن و ارسال رو بزن"))
+        } finally {
+            L10n.lang = before
+        }
+    }
+
+    // نسخهٔ ۱٫۶٫۲: کامل‌بودن ترجمهٔ انگلیسی (سورت، توضیحات و پیام‌ها)
+    @Test fun englishLocalizationCompleteness() {
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.EN
+            val fa = Regex("[\u0600-\u06FF]")
+            // گزینه‌های سورت، هم تکی و هم در متن ترکیبی وضعیت صفحهٔ اصلی
+            for (name in VideoSort.namesFa) {
+                assertFalse("sort name not translated: $name", fa.containsMatchIn(L10n.t(name)))
+                assertFalse("sort status not translated: $name",
+                    fa.containsMatchIn(L10n.t("29 ویدیو روی گوشی • سورت: " + L10n.t(name))))
+                assertFalse("sort fragment not translated: $name",
+                    fa.containsMatchIn(L10n.t("29 ویدیو روی گوشی • سورت: $name")))
+            }
+            // توضیحات و متن‌های راهنما
+            val descriptions = listOf(
+                "لینک مستقیم ویدیو یا جریان زنده را وارد کن؛ MP4/WebM و HLS ‏(.m3u8) و DASH ‏(.mpd) پشتیبانی می‌شوند.",
+                "مثبت یعنی صدا دیرتر از تصویر پخش شود؛ منفی یعنی صدا جلو بیفتد. هر قدم ۱۰۰ میلی‌ثانیه است.",
+                "پیش‌نمایش زنده است؛ برای ذخیره و اعمال نهایی دکمهٔ «اعمال» را بزن. اگه بدون اعمال ببندی، تغییرات برمی‌گردد.",
+                "پریست‌های Clipabay با مجوز CC0 (مالکیت عمومی) از clipabay.com/free-luts آمده‌اند؛ بقیهٔ پریست‌ها ساختهٔ خود برنامه‌اند.",
+                "دیکدر نرم‌افزاری وقتی به کار می‌آید که گوشی کدک جریان را سخت‌افزاری پخش نمی‌کند؛ ممکن است باتری بیشتری مصرف کند.",
+                "سرعت و نسبت تصویر انتخابی داخل پلیر هم ذخیره می‌شود و پخش بعدی با همان شروع می‌شود.",
+                "اگه خطایی دیدی، با «ارسال لاگ به سازنده» لاگ کامل به‌صورت فایل به تلگرام می‌رود؛ فقط چت سازنده رو انتخاب کن و ارسال رو بزن تا دقیق پیداش کنیم.",
+                "بدون اجازه، فهرست ویدیوهای گوشی نشون داده نمی‌شه؛ با دکمهٔ زیر فایلت رو باز کن.",
+                "روی گوشی ویدیویی پیدا نکردیم؛ با دکمهٔ زیر از هر پوشه‌ای فایل باز کن.",
+                "خالی بگذار تا پیش‌فرض پلیر استفاده شود",
+                "برای بازنشانی روی مقدار بزن",
+                "هیچ پالت رنگی اعمال نمی‌شود.",
+                "یک فایل .cube از گوشی انتخاب کن."
+            )
+            for (d in descriptions)
+                assertFalse("description not translated: $d", fa.containsMatchIn(L10n.t(d)))
+            // پیام‌های ترکیبی LUT و خطاها
+            assertFalse(fa.containsMatchIn(
+                L10n.t("LUT «test.cube» در پیش‌نمایش آمد؛ برای نهایی‌شدن «اعمال» را بزن")))
+            assertFalse(fa.containsMatchIn(
+                L10n.t("LUT «test.cube» اعمال شد (اندازه 33)")))
+            assertEquals("Could not read the file", L10n.t("فایل خوانده نشد"))
+            assertFalse(fa.containsMatchIn(L10n.t("فایل LUT ناقص است: 10 ردیف از 35937")))
+            assertEquals("Direct • https://x", L10n.t("مستقیم") + " • https://x")
+            assertEquals("Video layout", L10n.t("چینش ویدیوها"))
+        } finally {
+            L10n.lang = before
+        }
+    }
+
+    // نسخهٔ ۱٫۷ و بازآرایی ۱٫۷٫۲: دستهٔ «پخش» با زیربخش‌های زیرنویس/صدا/تصویر
+    @Test fun settingsNavStructure() {
+        val ids = SettingsNav.categories.map { it.id }
+        assertEquals(7, ids.size) // ۱٫۱۴٫۰: دستهٔ دستیار هوش مصنوعی اضافه شد
+        assertEquals(ids.size, ids.toSet().size)
+        assertEquals(SettingsNav.ABOUT, ids.last())
+        assertTrue(SettingsNav.PLAYBACK in ids)
+        // ۱٫۸٫۶: «شخصی‌سازی محیط پلیر» با «پخش» ادغام شد؛ دستهٔ سطح بالا نیست
+        assertFalse(SettingsNav.PLAYER in ids)
+        assertEquals(SettingsNav.PLAYBACK, SettingsNav.parentOf(SettingsNav.PLAYER))
+        assertEquals(SettingsNav.playerSection, SettingsNav.category(SettingsNav.PLAYER))
+        // زیرنویس/صدا/تصویر دیگر دستهٔ سطح بالا نیستند؛ زیر «پخش»‌اند
+        val sectionIds = SettingsNav.playbackSections.map { it.id }
+        assertEquals(
+            listOf(SettingsNav.SUBTITLE, SettingsNav.AUDIO, SettingsNav.PICTURE), sectionIds)
+        for (id in sectionIds) {
+            assertFalse(id in ids)
+            assertEquals(SettingsNav.PLAYBACK, SettingsNav.parentOf(id))
+        }
+        assertEquals(null, SettingsNav.parentOf(SettingsNav.PLAYBACK))
+        for (cat in SettingsNav.categories + SettingsNav.playbackSections) {
+            assertTrue(cat.titleFa.isNotEmpty())
+            assertTrue(cat.subtitleFa.isNotEmpty())
+            assertEquals(cat, SettingsNav.category(cat.id))
+        }
+        assertEquals("نسخهٔ 1.8.8 (24)", SettingsNav.versionLabel("1.8.8", 24))
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.EN
+            val fa = Regex("[\u0600-\u06FF]")
+            assertEquals("Playback", L10n.t("پخش"))
+            for (cat in SettingsNav.categories + SettingsNav.playbackSections) {
+                assertFalse("category title not translated: ${cat.titleFa}",
+                    fa.containsMatchIn(L10n.t(cat.titleFa)))
+                assertFalse("category subtitle not translated: ${cat.subtitleFa}",
+                    fa.containsMatchIn(L10n.t(cat.subtitleFa)))
+            }
+            assertFalse(fa.containsMatchIn(L10n.t(SettingsNav.versionLabel("1.8.8", 24))))
+            assertFalse(fa.containsMatchIn(L10n.t("دربارهٔ برنامه")))
+            assertFalse(fa.containsMatchIn(L10n.t("مجوزها")))
+        } finally {
+            L10n.lang = before
+        }
+    }
+
+    // نسخهٔ ۱٫۸ آزمایشی: نشانه‌های طراحی WinUI 3
+    @Test fun winUiDesignTokens() {
+        assertEquals(8f, WinUi.CARD_RADIUS, 0f)
+        assertEquals(6f, WinUi.CONTROL_RADIUS, 0f)
+        assertEquals(12f, WinUi.SHEET_RADIUS, 0f)
+        // شعاع‌های بزرگ قدیمی کارت‌ها به ۸ محدود می‌شوند
+        assertEquals(8f, WinUi.radiusFor(20f), 0f)
+        assertEquals(8f, WinUi.radiusFor(26f), 0f)
+        assertEquals(6f, WinUi.radiusFor(6f), 0f)
+        assertEquals(12f, WinUi.radiusFor(12f), 0f)
+        // دایره/قرص واقعی (نشان مدت، سواچ رنگ) دست نمی‌خورد
+        assertEquals(999f, WinUi.radiusFor(999f), 0f)
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.EN
+            val fa = Regex("[\u0600-\u06FF]")
+            assertFalse(fa.containsMatchIn(L10n.t(
+                "نسخهٔ ۱٫۸٫۷: دیزاین جدید نوار پایین پلیر؛ آیکون یکی‌شدهٔ زیرنویس و صدا حذف شد و در نوار فقط دکمهٔ زیرنویس با آیکون کلاسیک و واضح CC هست، کنار تنظیم تصویر و تمام‌صفحه. ترک صدا و تأخیرش حذف نشده و داخل شیت زیرنویس با بخش جدا و در منوی تنظیمات پلیر در دسترس است؛ همهٔ ویژگی‌ها حفظ شده‌اند.")))
+        } finally { L10n.lang = before }
+    }
+
+    // نسخهٔ ۱٫۸٫۱: تشخیص تغییر تم برای تازه‌سازی صفحهٔ اصلی در بازگشت از تنظیمات
+    @Test fun themeSignatureRefreshDetection() {
+        val built = ThemeSignature("sunset_coral", AppTheme.MODE_DARK, true, "en")
+        // بدون تغییر: بازسازی لازم نیست (جلوگیری از حلقهٔ recreate)
+        assertFalse(AppTheme.needsRefresh(built, built.copy()))
+        // هنوز ساخته نشده: بازسازی لازم نیست
+        assertFalse(AppTheme.needsRefresh(null, built))
+        // تغییر پالت (گزارش مرتضی: سبز سیدی و شاموتی ← بنفش نیمه‌شب)
+        assertTrue(AppTheme.needsRefresh(built, built.copy(paletteId = "midnight_violet")))
+        // تغییر حالت شب/روز و حالت سیستم با شب/روز حل‌شدهٔ متفاوت
+        assertTrue(AppTheme.needsRefresh(built,
+            built.copy(themeMode = AppTheme.MODE_LIGHT, isDark = false)))
+        assertTrue(AppTheme.needsRefresh(
+            built.copy(themeMode = AppTheme.MODE_SYSTEM),
+            built.copy(themeMode = AppTheme.MODE_SYSTEM, isDark = false)))
+        // تغییر زبان هم صفحهٔ اصلی را تازه می‌کند
+        assertTrue(AppTheme.needsRefresh(built, built.copy(language = "fa")))
+    }
+    // نسخهٔ ۱٫۸٫۲: عرض نوارهای پلیر با قاب واقعی ویدیو (اسکرین‌شات مرتضی:
+    // ویدیوی ۴:۳ روی صفحهٔ عریض، نوارها نباید روی نوار سیاه کش بیایند)
+    @Test fun overlayBarWidthMatchesVideoFrame() {
+        // صفحهٔ ۲۴۰۰×۱۰۸۰، ویدیوی ۴:۳ برازش‌شده ۱۴۴۰ عرض، حاشیه ۳۶، حداقل ۱۲۶۰
+        assertEquals(1440 - 72, AspectMath.overlayBarWidth(2400, 1440, 1f, 36, 1260))
+        // حالت پرکردن: مقیاس بزرگ، نوار عرض کامل صفحه منهای حاشیه
+        assertEquals(2400 - 72, AspectMath.overlayBarWidth(2400, 1440, 1.67f, 36, 1260))
+        // ویدیوی خیلی باریک: نوار دست‌کم حداقل می‌ماند تا دکمه‌ها جا شوند
+        assertEquals(1260, AspectMath.overlayBarWidth(2400, 608, 1f, 36, 1260))
+        // صفحهٔ کوچک‌تر از حداقل: نوار از صفحه پهن‌تر نمی‌شود
+        assertEquals(1080 - 72, AspectMath.overlayBarWidth(1080, 608, 1f, 36, 1260))
+        // ورودی نامعتبر: عرض کامل منهای حاشیه / صفر
+        assertEquals(2400 - 72, AspectMath.overlayBarWidth(2400, 0, 1f, 36, 1260))
+        assertEquals(0, AspectMath.overlayBarWidth(0, 1440, 1f, 36, 1260))
+    }
+
+    // نسخهٔ ۱٫۸٫۷: در نوار پایین فقط زیرنویس هست؛ صدا داخل شیت
+    // زیرنویس (بخش «ترک صدا») و منوی تنظیمات پخش در دسترس است
+    @Test fun subtitleOnlyPlayerBarLabels() {
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.FA
+            assertEquals("زیرنویس", L10n.t("زیرنویس"))
+            assertEquals("تنظیم تصویر", L10n.t("تنظیم تصویر"))
+            assertEquals("ترک صدا و تأخیر صدا", L10n.t("ترک صدا و تأخیر صدا"))
+            L10n.lang = L10n.EN
+            assertEquals("Subtitles", L10n.t("زیرنویس"))
+            assertEquals("Picture adjustment", L10n.t("تنظیم تصویر"))
+            assertEquals("Audio track & delay", L10n.t("ترک صدا و تأخیر صدا"))
+            val fa = Regex("[\u0600-\u06FF]")
+            assertFalse(fa.containsMatchIn(L10n.t("زیرنویس")))
+            assertFalse(fa.containsMatchIn(L10n.t("تنظیم تصویر")))
+            assertFalse(fa.containsMatchIn(L10n.t("ترک صدا و تأخیر صدا")))
+        } finally { L10n.lang = before }
+    }
+
+    // نسخهٔ ۱٫۸٫۵: مقیاس تایپوگرافی یکدست + برچسب الصاق از کلیپ‌بورد
+    @Test fun typographyScaleAndClipboardLabel() {
+        // پله‌ها مرتب و صعودی‌اند
+        assertEquals(TypeScale.steps.sorted(), TypeScale.steps)
+        assertEquals(TypeScale.steps.size, TypeScale.steps.toSet().size)
+        // اندازه‌های نیم‌پله‌ای قدیمی روی پلهٔ نزدیک می‌نشینند
+        assertEquals(14f, TypeScale.snap(14.5f), 0f)
+        assertEquals(15f, TypeScale.snap(15.5f), 0f)
+        assertEquals(13f, TypeScale.snap(13.5f), 0f)
+        assertEquals(12f, TypeScale.snap(12.5f), 0f)
+        assertEquals(20f, TypeScale.snap(21f), 0f)
+        assertEquals(24f, TypeScale.snap(26f), 0f)
+        // هر اندازهٔ درخواستی روی یکی از پله‌هاست
+        for (size in listOf(11f, 11.5f, 12f, 13f, 14f, 15f, 16f, 16.5f, 17f, 18f, 19f, 22f, 26f)) {
+            assertTrue("$size not on scale", TypeScale.snap(size) in TypeScale.steps)
+        }
+        // فاصلهٔ خط فارسی: متن معمولی بازتر از عنوان بزرگ
+        assertTrue(TypeScale.lineSpacing(14f) > TypeScale.lineSpacing(24f))
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.EN
+            assertEquals("Paste from clipboard", L10n.t("الصاق از کلیپ‌بورد"))
+            assertEquals("Clipboard is empty", L10n.t("کلیپ‌بورد خالی است"))
+        } finally { L10n.lang = before }
+    }
+
+    // نسخهٔ ۱٫۸٫۹: خواندن LUT بدون Regex برای هر خط
+    @Test fun lutSplitWhitespaceAndLargeCube() {
+        assertEquals(listOf("0.1", "0.2", "0.3"), LutParser.splitWhitespace("  0.1\t0.2   0.3 "))
+        assertEquals(listOf("LUT_3D_SIZE", "33"), LutParser.splitWhitespace("LUT_3D_SIZE 33"))
+        assertEquals(emptyList<String>(), LutParser.splitWhitespace("   "))
+        // فایل بزرگ ۳۳×۳۳×۳۳ (۳۵۹۳۷ ردیف، حدود ۱ مگابایت) درست خوانده شود
+        val n = 33
+        val sb = StringBuilder("TITLE \"big\"\nLUT_3D_SIZE $n\n")
+        for (b in 0 until n) for (g in 0 until n) for (r in 0 until n) {
+            sb.append(r / (n - 1f)).append(' ')
+                .append(g / (n - 1f)).append(' ')
+                .append(b / (n - 1f)).append('\n')
+        }
+        val lut = LutParser.parse(sb.toString())
+        assertEquals(n, lut.size)
+        assertEquals(0xFF000000.toInt(), lut.cube[0][0][0])
+        assertEquals(0xFFFFFFFF.toInt(), lut.cube[n - 1][n - 1][n - 1])
+        assertEquals(0xFFFF0000.toInt(), lut.cube[n - 1][0][0])
+    }
+
+    // نسخهٔ ۱٫۸٫۹: strings.xml و values-en با نقشهٔ ترجمه هماهنگ باشند
+    @Test fun stringsXmlCompleteness() {
+        fun findRes(relative: String): java.io.File {
+            val candidates = listOf(
+                "app/src/main/res/$relative",
+                "src/main/res/$relative",
+                "../app/src/main/res/$relative"
+            )
+            return candidates.map { java.io.File(it) }.firstOrNull { it.exists() }
+                ?: throw AssertionError("strings file not found: $relative")
+        }
+        fun parseStrings(file: java.io.File): Map<String, String> {
+            val text = file.readText()
+            val regex = Regex(
+                "<string name=\"(str_[0-9a-f]+)\"[^>]*>(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
+            return regex.findAll(text).associate { m ->
+                var value = m.groupValues[2]
+                if (value.startsWith("\"") && value.endsWith("\"") && value.length >= 2)
+                    value = value.substring(1, value.length - 1)
+                value = value.replace("\\n", "\n").replace("\\'", "'")
+                    .replace("\\\"", "\"").replace("&lt;", "<").replace("&gt;", ">")
+                    .replace("&amp;", "&")
+                m.groupValues[1] to value
+            }
+        }
+        val fa = parseStrings(findRes("values/strings.xml"))
+        val en = parseStrings(findRes("values-en/strings.xml"))
+        assertEquals("fa/en string keys differ", fa.keys, en.keys)
+        assertTrue("blank English string", en.values.none { it.isBlank() })
+        assertEquals("strings.xml fa set differs from L10n map",
+            L10n.exactEntries().keys, fa.values.toSet())
+        for ((key, faText) in fa) {
+            assertEquals("translation mismatch for $faText",
+                L10n.exactEntries()[faText], en[key])
+        }
+    }
+
+    // نسخهٔ ۱٫۸٫۹: کلید کش بندانگشتی و شناسهٔ پایدار آیتم‌های خانه
+    @Test fun thumbCacheKeyAndHomeItemIds() {
+        val uri = "content://media/external/video/media/42"
+        assertEquals("$uri|400x225", Thumbs.cacheKey(uri, 400, 225))
+        assertNotEquals(Thumbs.cacheKey(uri, 400, 225), Thumbs.cacheKey(uri, 200, 200))
+        assertEquals("folder:Movies", HomeItem.FolderRow("Movies", 2, 10).stableId)
+        assertNotEquals(HomeItem.Hero.stableId, HomeItem.Tabs(0).stableId)
+    }
+
+    // نسخهٔ ۱٫۹٫۰: ترکیب زنجیره با CAS (آخرین حلقه، فقط وقتی روشن است)
+    @Test fun casEffectChainComposition() {
+        val casOnly = EffectChain.compose(0f, 0f, 0f, lutActive = false, casActive = true)
+        assertTrue(casOnly.includeCas)
+        assertFalse(casOnly.includeMatrix)
+        assertFalse(casOnly.isEmpty)
+        assertEquals("شارپنینگ CAS", casOnly.describeFa())
+        val all = EffectChain.compose(10f, 0f, 0f, lutActive = true, casActive = true)
+        assertEquals("ماتریس رنگ + LUT + شارپنینگ CAS", all.describeFa())
+        val off = EffectChain.compose(0f, 0f, 0f, lutActive = false, casActive = false)
+        assertTrue(off.isEmpty)
+    }
+
+    // نرم‌سازی حرکت Optical Flow (۷ دی ۱۴۰۵): ترکیب زنجیره و تشخیص seek
+    @Test fun opticalFlowEffectChainComposition() {
+        val flowOnly = EffectChain.compose(0f, 0f, 0f, lutActive = false,
+            casActive = false, opticalFlowActive = true)
+        assertTrue(flowOnly.includeOpticalFlow)
+        assertFalse(flowOnly.isEmpty)
+        assertEquals("نرم‌سازی حرکت", flowOnly.describeFa())
+        val all = EffectChain.compose(10f, 0f, 0f, lutActive = true,
+            casActive = true, opticalFlowActive = true)
+        assertEquals("ماتریس رنگ + LUT + شارپنینگ CAS + نرم‌سازی حرکت", all.describeFa())
+        val off = EffectChain.compose(0f, 0f, 0f, lutActive = false,
+            casActive = false, opticalFlowActive = false)
+        assertTrue(off.isEmpty)
+        // فریم عادی بعدی seek نیست؛ پرش بزرگ و برگشت به عقب هست
+        assertFalse(MutableOpticalFlow.isSeekJump(1_000_000L, 1_033_000L))
+        assertFalse(MutableOpticalFlow.isSeekJump(-1L, 5_000_000L))
+        assertTrue(MutableOpticalFlow.isSeekJump(1_000_000L, 3_000_000L))
+        assertTrue(MutableOpticalFlow.isSeekJump(3_000_000L, 1_000_000L))
+    }
+
+    // نسخهٔ ۱٫۹٫۰: رمزنگاری گاوصندوق (PBKDF2 + AES-256-GCM تکه‌ای)
+    @Test fun vaultCryptoRoundTrip() {
+        assertTrue(VaultCrypto.isValidPin("123456"))
+        assertFalse(VaultCrypto.isValidPin("12345"))
+        assertFalse(VaultCrypto.isValidPin("12345a"))
+        val salt = VaultCrypto.randomBytes(VaultCrypto.SALT_BYTES)
+        val kek = VaultCrypto.deriveKey("123456".toCharArray(), salt, 10_000)
+        val master = VaultCrypto.newMasterKey()
+        val wrapped = VaultCrypto.wrapKey(kek, master)
+        assertArrayEquals(master, VaultCrypto.unwrapKey(kek, wrapped.iv, wrapped.ciphertext))
+        // پین اشتباه نباید کلید را باز کند
+        val wrongKek = VaultCrypto.deriveKey("654321".toCharArray(), salt, 10_000)
+        try {
+            VaultCrypto.unwrapKey(wrongKek, wrapped.iv, wrapped.ciphertext)
+            fail("wrong PIN must not unwrap")
+        } catch (e: Exception) { /* مورد انتظار */ }
+        // رفت‌وبرگشت تکه با AAD و تشخیص دست‌کاری
+        val key = VaultCrypto.masterKeySpec(master)
+        val plain = ByteArray(100_000) { (it % 251).toByte() }
+        val aad = VaultFormat.chunkAad("item-1", 3)
+        val sealed = VaultCrypto.encryptChunk(key, plain, aad)
+        assertArrayEquals(plain, VaultCrypto.decryptChunk(key, sealed.iv, sealed.ciphertext, aad))
+        val tampered = sealed.ciphertext.copyOf().also { it[0] = (it[0] + 1).toByte() }
+        try {
+            VaultCrypto.decryptChunk(key, sealed.iv, tampered, aad)
+            fail("tampered chunk must fail authentication")
+        } catch (e: Exception) { /* مورد انتظار */ }
+    }
+
+    @Test fun vaultFormatAndLockout() {
+        val chunk = 1024 * 1024
+        assertEquals(0L, VaultFormat.chunkCount(0, chunk))
+        assertEquals(1L, VaultFormat.chunkCount(1, chunk))
+        assertEquals(3L, VaultFormat.chunkCount(2L * chunk + 5, chunk))
+        assertEquals(5, VaultFormat.plainChunkLength(2, chunk, 2L * chunk + 5))
+        assertTrue(VaultFormat.storedChunkOffset(1, chunk) > VaultFormat.storedChunkOffset(0, chunk))
+        assertEquals(0L, VaultCrypto.lockoutMsFor(2))
+        assertTrue(VaultCrypto.lockoutMsFor(3) > 0)
+        assertTrue(VaultCrypto.lockoutMsFor(6) > VaultCrypto.lockoutMsFor(3))
+        assertTrue(VaultCrypto.lockoutMsFor(50) <= 10 * 60_000L)
+    }
+
+    // نسخهٔ ۱٫۹٫۰: کمک‌های مدیریت فایل
+    @Test fun fileOpsHelpers() {
+        assertEquals("film.2024" to ".mp4", FileOps.splitName("film.2024.mp4"))
+        assertEquals("noext" to "", FileOps.splitName("noext"))
+        assertEquals(".hidden" to "", FileOps.splitName(".hidden"))
+        assertTrue(FileOps.formatSize(0).contains("0"))
+        assertTrue(FileOps.formatSize(5L * 1024 * 1024).contains("5"))
+    }
+
+    // نسخهٔ ۱٫۹٫۲: ادامهٔ پخش فقط با قصد کاربر و حالت معتبر
+    @Test fun playbackResumeLogic() {
+        assertTrue(PlaybackResume.shouldResume(true, 3, false))   // READY
+        assertTrue(PlaybackResume.shouldResume(true, 2, false))   // BUFFERING
+        assertFalse(PlaybackResume.shouldResume(false, 3, false)) // کاربر مکث کرده
+        assertFalse(PlaybackResume.shouldResume(true, 4, false))  // ENDED
+        assertFalse(PlaybackResume.shouldResume(true, 1, false))  // IDLE
+        assertFalse(PlaybackResume.shouldResume(true, 3, true))   // در حال خروج
+    }
+
+    // نسخهٔ ۱٫۹٫۲: inset صفر روی MIUI با منبع سیستم جبران می‌شود
+    @Test fun insetsFallbackLogic() {
+        assertEquals(120, InsetsMath.effectiveBarPx(120, true, 132))
+        assertEquals(132, InsetsMath.effectiveBarPx(0, true, 132))
+        assertEquals(0, InsetsMath.effectiveBarPx(0, false, 132))
+        assertEquals(0, InsetsMath.effectiveBarPx(0, true, 0))
+    }
+
+    // نسخهٔ ۱٫۱۰٫۰: خوانایی نوشته‌های نوار مدیریت در هر پالت و حالت
+    @Test fun manageBarLabelContrastAllPalettes() {
+        for (spec in Palettes.all) for (dark in listOf(true, false)) {
+            val c = ManageBarPalette.forSpec(spec, dark)
+            assertTrue("${spec.id} dark=$dark label ${Contrast.ratio(c.label, c.barBg)}",
+                Contrast.ratio(c.label, c.barBg) >= 4.5)
+            assertTrue("${spec.id} dark=$dark danger",
+                Contrast.ratio(c.danger, c.barBg) >= 4.5)
+            assertTrue("${spec.id} dark=$dark primary",
+                Contrast.ratio(c.primaryLabel, c.primaryCapsule) >= 4.5)
+        }
+        assertTrue(Contrast.ratio(0xFFFFFFFF.toInt(), 0xFF000000.toInt()) > 20.0)
+    }
+
+    // نسخهٔ ۱٫۱۲٫۰: توکن و کنتراست هر سه سبک رابط کاربری
+    @Test fun uiStyleTokensAndContrast() {
+        assertEquals(UiStyle.WINUI, UiStyles.fromId("winui"))
+        assertEquals(UiStyle.PIXEL, UiStyles.fromId("pixel"))
+        assertEquals(UiStyle.GLASS, UiStyles.fromId("glass"))
+        assertEquals(UiStyle.WINUI, UiStyles.fromId("unknown"))
+        assertTrue(UiStyles.cardRadius(UiStyle.PIXEL) > UiStyles.cardRadius(UiStyle.WINUI))
+        assertTrue(UiStyles.sheetRadius(UiStyle.GLASS) > UiStyles.sheetRadius(UiStyle.WINUI))
+        assertTrue(UiStyles.glassAlpha(UiStyle.GLASS) < UiStyles.glassAlpha(UiStyle.PIXEL))
+        // ۱٫۱۳٫۰: بلور شیشهٔ مایع از بقیهٔ سبک‌ها قوی‌تر است
+        assertTrue(UiStyles.blurRadiusDp(UiStyle.GLASS) > UiStyles.blurRadiusDp(UiStyle.WINUI))
+        assertTrue(UiStyles.blurRadiusDp(UiStyle.GLASS) >= 90f)
+        val before = UiStyles.current
+        try {
+            UiStyles.current = UiStyle.PIXEL
+            assertEquals(999f, WinUi.radiusFor(6f), 0f)
+            assertEquals(24f, WinUi.radiusFor(8f), 0f)
+            UiStyles.current = UiStyle.GLASS
+            assertEquals(26f, WinUi.radiusFor(12f), 0f)
+            UiStyles.current = UiStyle.WINUI
+            assertEquals(8f, WinUi.radiusFor(20f), 0f)
+        } finally { UiStyles.current = before }
+        for (spec in Palettes.all) for (dark in listOf(true, false))
+            for (style in UiStyle.values()) {
+                val c = ManageBarPalette.forSpec(spec, dark, style)
+                assertTrue("${spec.id} $style dark=$dark",
+                    Contrast.ratio(c.label, c.barBg) >= 4.5 &&
+                    Contrast.ratio(c.danger, c.barBg) >= 4.5 &&
+                    Contrast.ratio(c.primaryLabel, c.primaryCapsule) >= 4.5)
+            }
+        val built = ThemeSignature("morteza", AppTheme.MODE_DARK, true, "fa", "winui")
+        assertTrue(AppTheme.needsRefresh(built, built.copy(uiStyle = "pixel")))
+    }
+
+    // نسخهٔ ۱٫۱۰٫۰: متن ترانهٔ LRC و سورت موسیقی
+    @Test fun lrcParsingAndMusicSort() {
+        val lines = Lrc.parse("[00:01.50]خط اول\n[01:02.345]خط دوم\nبدون زمان\n[00:30]وسط")
+        assertEquals(3, lines.size)
+        assertEquals(1500L, lines[0].timeMs)
+        assertEquals(30000L, lines[1].timeMs)
+        assertEquals(62345L, lines[2].timeMs)
+        assertEquals(-1, Lrc.lineAt(lines, 1000))
+        assertEquals(0, Lrc.lineAt(lines, 2000))
+        assertEquals(2, Lrc.lineAt(lines, 99999))
+        fun song(id: Long, title: String, artist: String, date: Long) =
+            Song(id, title, artist, "آلبوم", 1, 1000, 0, date, "/Music/$title.mp3")
+        val songs = listOf(song(1, "ب", "x", 10), song(2, "الف", "y", 30), song(3, "ج", "x", 20))
+        assertEquals(listOf(2L, 1L, 3L),
+            MusicSort.sort(songs, MusicSort.TITLE).map { it.id })
+        assertEquals(listOf(2L, 3L, 1L),
+            MusicSort.sort(songs, MusicSort.DATE_DESC).map { it.id })
+        assertEquals("Music", songs[0].folder)
+    }
+
+    // نسخهٔ ۱٫۱۰٫۴: بازهٔ اندازهٔ خودکار متن همیشه min < max (رفع کرش)
+    @Test fun autoSizeRangeAlwaysValid() {
+        for (maxSp in listOf(8f, 9f, 10f, 10.5f, 11f, 12f, 14f, 15f, 20f, 22f)) {
+            val (min, max) = AutoSizeMath.range(maxSp)
+            assertTrue("maxSp=$maxSp min=$min max=$max", min < max)
+            assertTrue(min >= 8)
+        }
+        assertEquals(9 to 10, AutoSizeMath.range(10.5f))
+        assertEquals(11 to 14, AutoSizeMath.range(14f))
+    }
+
+    // نسخهٔ ۱٫۱۰٫۵: کاور کنار فایل آهنگ هم پیدا می‌شود
+    @Test fun coverFileCandidates() {
+        val c = CoverFiles.candidates("/storage/emulated/0/Music/Album/song.mp3")
+        assertEquals("/storage/emulated/0/Music/Album/song.jpg", c.first())
+        assertTrue(c.contains("/storage/emulated/0/Music/Album/cover.jpg"))
+        assertTrue(c.contains("/storage/emulated/0/Music/Album/folder.png"))
+        assertTrue(CoverFiles.candidates("").isEmpty())
+        assertTrue(CoverFiles.candidates("song.mp3").isEmpty())
+    }
+
+    // نسخهٔ ۱٫۱۰٫۹: کپسول ناوبری همیشه داخل قاب نوار می‌ماند (رفع نوار قرمز بزرگ)
+    @Test fun navCapsuleGeometryStaysInsideBar() {
+        // RTL: پخش محلی راست، موسیقی وسط، استریم چپ
+        assertEquals(696 to 344, NavCapsuleGeometry.segment(1052, 12, 3, 0, rtl = true))
+        assertEquals(354 to 342, NavCapsuleGeometry.segment(1052, 12, 3, 1, rtl = true))
+        assertEquals(12 to 342, NavCapsuleGeometry.segment(1052, 12, 3, 2, rtl = true))
+        // LTR برعکس
+        assertEquals(12 to 342, NavCapsuleGeometry.segment(1052, 12, 3, 0, rtl = false))
+        assertEquals(696 to 344, NavCapsuleGeometry.segment(1052, 12, 3, 2, rtl = false))
+        // دو بخش و حالت‌های لبه‌ای
+        for (count in 2..3) for (rtl in listOf(true, false))
+            for (i in 0 until count) {
+                val (left, width) = NavCapsuleGeometry.segment(997, 12, count, i, rtl)
+                assertTrue(left >= 12 && width > 0 && left + width <= 997 - 12)
+            }
+        assertEquals(12 to 0, NavCapsuleGeometry.segment(0, 12, 3, 1, rtl = true))
+        assertEquals(12 to 976, NavCapsuleGeometry.clamp(1000, 12, -500, 5000))
+        assertEquals(988 to 0, NavCapsuleGeometry.clamp(1000, 12, 5000, 300))
+    }
+
+    @Test fun swipeAndEqBarsMath() {
+        // LTR: کشیدن به چپ بعدی، به راست قبلی
+        assertEquals(1, SwipeMath.delta(-120f, 10f, 72f, rtl = false))
+        assertEquals(-1, SwipeMath.delta(120f, 10f, 72f, rtl = false))
+        // RTL برعکس است (زبانه‌ها از راست چیده شده‌اند)
+        assertEquals(1, SwipeMath.delta(120f, 10f, 72f, rtl = true))
+        assertEquals(-1, SwipeMath.delta(-120f, 10f, 72f, rtl = true))
+        // سوایپ کوتاه یا بیشتر عمودی: جابه‌جایی نیست
+        assertEquals(0, SwipeMath.delta(-40f, 0f, 72f, rtl = false))
+        assertEquals(0, SwipeMath.delta(-120f, 120f, 72f, rtl = false))
+        // بستن شیت با کشیدن به پایین
+        assertTrue(SwipeMath.sheetDismiss(150f, 800, 110f))
+        assertTrue(SwipeMath.sheetDismiss(90f, 300, 110f))
+        assertFalse(SwipeMath.sheetDismiss(40f, 800, 110f))
+        // ارتفاع میله‌های نشانگر همیشه در بازهٔ امن است
+        for (bar in 0..2) {
+            var phase = 0f
+            while (phase <= 1f) {
+                val h = EqBarsMath.height(phase, bar)
+                assertTrue(h in 0.25f..1f)
+                phase += 0.05f
+            }
+            assertTrue(EqBarsMath.pausedHeight(bar) in 0.25f..1f)
+        }
+    }
+
+    @Test fun springMathSettles() {
+        assertEquals(0f, SpringMath.settle(0f), 0.001f)
+        assertEquals(1f, SpringMath.settle(1f), 0.001f)
+        var t=0f; while(t<=1f){ assertTrue(SpringMath.settle(t) in 0f..1.04f); t+=0.02f }
+        assertEquals(0L, SpringMath.staggerDelay(0)); assertEquals(238L, SpringMath.staggerDelay(99))
+    }
+
+    // نسخهٔ ۱٫۱۳٫۰: دانلود چندرشته‌ای (بخش‌بندی، نام فایل، Range)
+    @Test fun downloadSegmentsAndParsing() {
+        val segs = DownloadMath.segments(1000, 8)
+        assertEquals(8, segs.size)
+        assertEquals(0L, segs.first().start)
+        assertEquals(999L, segs.last().endInclusive)
+        assertEquals(1000L, segs.sumOf { it.length })
+        for (i in 1 until segs.size)
+            assertEquals(segs[i - 1].endInclusive + 1, segs[i].start)
+        assertEquals(10, DownloadMath.segments(10, 16).size)
+        assertEquals(8, DownloadMath.chooseConnections(50L * 1024 * 1024, 8, true))
+        assertEquals(1, DownloadMath.chooseConnections(50L * 1024 * 1024, 8, false))
+        assertEquals(1, DownloadMath.chooseConnections(1024, 16, true))
+        assertEquals(1, DownloadMath.chooseConnections(-1, 8, true))
+        assertEquals("movie.mp4",
+            DownloadMath.fileNameFrom("https://x.com/a/movie.mp4?token=secret"))
+        assertEquals("my file.mkv", DownloadMath.fileNameFrom(
+            "https://x.com/dl", "attachment; filename=\"my file.mkv\""))
+        assertEquals("a_b.mp4", DownloadMath.sanitizeFileName("a/b.mp4"))
+        assertEquals(Triple(0L, 99L, 1234L),
+            DownloadMath.parseContentRange("bytes 0-99/1234"))
+        assertNull(DownloadMath.parseContentRange("garbage"))
+        assertTrue(DownloadMath.isAdaptive("https://x.com/a.m3u8"))
+        assertTrue(DownloadMath.isAdaptive("https://x.com/a", "application/dash+xml"))
+        assertFalse(DownloadMath.isAdaptive("https://x.com/a.mp4", "video/mp4"))
+        assertEquals("video/x-matroska", DownloadMath.mimeOf("a.mkv"))
+        assertEquals(-1L, DownloadMath.etaSeconds(1000, 0))
+        assertFalse(DownloadMath.safeUrlForLog("https://x.com/a.mp4?token=secret")
+            .contains("secret"))
+        // سقف حجم لاگ آنلاین: انتهای لاگ می‌ماند
+        val capped = LogUpload.capText("x".repeat(1000), 100)
+        assertTrue(capped.toByteArray(Charsets.UTF_8).size <= 180)
+        assertEquals("abc", LogUpload.capText("abc", 100))
+        assertTrue(LogUpload.RELAY_URL.startsWith("https://"))
+    }
+
+    // نسخهٔ ۱٫۱۴٫۰: دستیار هوش مصنوعی (نام فایل، پروتکل، قالب کلید)
+    @Test fun aiFilenameParsing() {
+        val movie = AiFilename.parse("Dune.Part.Two.2024.1080p.BluRay.x265.mkv")
+        assertEquals("Dune Part Two", movie.title)
+        assertEquals(2024, movie.year)
+        assertFalse(movie.ambiguous)
+        val series = AiFilename.parse("Breaking.Bad.S02E05.720p.WEB-DL.mp4")
+        assertEquals("Breaking Bad", series.title)
+        assertEquals(2, series.season)
+        assertEquals(5, series.episode)
+        assertTrue(AiFilename.parse("video.mp4").ambiguous)
+        assertTrue(AiFilename.parse("12345.mkv").ambiguous)
+        val plain = AiFilename.parse("Interstellar.mkv")
+        assertEquals("Interstellar", plain.title)
+        assertNull(plain.year)
+    }
+
+    @Test fun aiProtocolBuildingAndParsing() {
+        val msgs = listOf(AiMessage("system", "sys"), AiMessage("user", "hi"),
+            AiMessage("assistant", "hello"), AiMessage("user", "again"))
+        val openAi = AiProtocol.requestBody(AiProvider.OPENAI, "gpt-4o-mini", msgs)
+        assertTrue(openAi.contains("\"model\":\"gpt-4o-mini\""))
+        assertTrue(openAi.contains("\"role\":\"system\""))
+        val gemini = AiProtocol.requestBody(AiProvider.GEMINI, "gemini-2.5-flash", msgs)
+        assertTrue(gemini.contains("systemInstruction"))
+        assertTrue(gemini.contains("\"role\":\"model\""))
+        assertEquals("https://api.openai.com/v1/chat/completions",
+            AiProtocol.endpoint(AiProvider.OPENAI, "https://api.openai.com/v1/", "m"))
+        assertTrue(AiProtocol.endpoint(AiProvider.GEMINI,
+            AiProvider.GEMINI.defaultBaseUrl, "gemini-2.5-flash")
+            .endsWith("/models/gemini-2.5-flash:generateContent"))
+        assertEquals("salam", AiProtocol.parseReply(AiProvider.OPENAI,
+            "{\"choices\":[{\"message\":{\"content\":\" salam \"}}]}"))
+        assertEquals("salam", AiProtocol.parseReply(AiProvider.GEMINI,
+            "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"sa\"},{\"text\":\"lam\"}]}}]}"))
+        assertNull(AiProtocol.parseReply(AiProvider.OPENAI, "not json"))
+        assertEquals("key", AiProtocol.errorKind(401))
+        assertEquals("quota", AiProtocol.errorKind(429))
+        assertEquals("server", AiProtocol.errorKind(503))
+        // قالب ذخیرهٔ کلید: رفت‌وبرگشت iv/cipher و رد قالب خراب
+        val packed = AiKeyStore.pack(byteArrayOf(1, 2, 3), byteArrayOf(4, 5, 6, 7))
+        val unpacked = AiKeyStore.unpack(packed)!!
+        assertArrayEquals(byteArrayOf(1, 2, 3), unpacked.first)
+        assertArrayEquals(byteArrayOf(4, 5, 6, 7), unpacked.second)
+        assertNull(AiKeyStore.unpack("garbage"))
+        assertEquals(AiProvider.GEMINI, AiProvider.byId("unknown"))
+        assertTrue(AiPrompts.movieInfo(AiFilename.parse("Dune.2024.mkv"), true)
+            .contains("بدون اسپویل"))
+    }
+
+    // نسخهٔ ۱٫۱۴٫۱: فهرست زندهٔ مدل‌ها + ارائه‌دهندهٔ Meta
+    @Test fun aiModelListParsing() {
+        val gemini = AiProtocol.parseModels(AiProvider.GEMINI,
+            "{\"models\":[{\"name\":\"models/gemini-2.5-flash\",\"supportedGenerationMethods\":[\"generateContent\"]}," +
+            "{\"name\":\"models/text-embedding-004\",\"supportedGenerationMethods\":[\"embedContent\"]}," +
+            "{\"name\":\"models/gemini-2.5-pro\",\"supportedGenerationMethods\":[\"generateContent\",\"countTokens\"]}]}")
+        assertEquals(listOf("gemini-2.5-flash", "gemini-2.5-pro"), gemini)
+        val openAi = AiProtocol.parseModels(AiProvider.OPENAI,
+            "{\"data\":[{\"id\":\"gpt-4o-mini\"},{\"id\":\"gpt-4o-audio-preview\"},{\"id\":\"o3-mini\"}," +
+            "{\"id\":\"text-embedding-3-small\"},{\"id\":\"whisper-1\"},{\"id\":\"gpt-4o\"}]}")
+        assertEquals(listOf("gpt-4o", "gpt-4o-mini", "o3-mini"), openAi)
+        val meta = AiProtocol.parseModels(AiProvider.META,
+            "{\"data\":[{\"id\":\"muse-spark-1.3\"},{\"id\":\"muse-embedding-1\"}]}")
+        assertEquals(listOf("muse-spark-1.3"), meta)
+        assertEquals(AiProvider.META, AiProvider.byId("meta"))
+        assertEquals("https://api.meta.ai/v1/models",
+            AiProtocol.modelsEndpoint(AiProvider.META, AiProvider.META.defaultBaseUrl))
+        assertEquals("https://api.meta.ai/v1/chat/completions",
+            AiProtocol.endpoint(AiProvider.META, AiProvider.META.defaultBaseUrl, "muse-spark-1.3"))
+        assertEquals("bad key",
+            AiProtocol.providerErrorMessage("{\"error\":{\"message\":\"bad key\"}}"))
+        assertTrue(AiProtocol.parseModels(AiProvider.OPENROUTER, "not json").isEmpty())
+    }
+
+    // نسخهٔ ۱٫۱۵٫۰: اسلایدر پارالاکس آلبوم‌ها + کپسول Dynamic Island (Inspora)
+    @Test fun parallaxGeometryAndCapsuleState() {
+        val center = ParallaxGeometry.transform(0f, animationsOn = true)
+        assertEquals(1f, center.scale, 0.001f)
+        assertEquals(1f, center.alpha, 0.001f)
+        assertEquals(0f, center.translationYDp, 0.001f)
+        val side = ParallaxGeometry.transform(1f, animationsOn = true)
+        assertTrue(side.scale < center.scale)
+        assertTrue(side.alpha < center.alpha)
+        assertTrue(side.translationYDp > 0f)
+        assertTrue(side.coverShiftDp < 0f)
+        val far = ParallaxGeometry.transform(5f, animationsOn = true)
+        assertEquals(side.scale, far.scale, 0.001f)
+        val off = ParallaxGeometry.transform(1f, animationsOn = false)
+        assertEquals(1f, off.scale, 0.001f)
+        assertEquals(1f, off.alpha, 0.001f)
+        assertEquals(0, ParallaxGeometry.centerIndex(0, 300, 6))
+        assertEquals(2, ParallaxGeometry.centerIndex(620, 300, 6))
+        assertEquals(5, ParallaxGeometry.centerIndex(99999, 300, 6))
+        assertEquals("02 / 06", ParallaxGeometry.indexLabel(1, 6))
+        assertEquals("06 / 06", ParallaxGeometry.indexLabel(99, 6))
+        assertTrue(CapsuleState.toggle(false))
+        assertFalse(CapsuleState.toggle(true))
+        assertTrue(CapsuleState.resolve(true, hasSong = true, nowPlayingOpen = false))
+        assertFalse(CapsuleState.resolve(true, hasSong = false, nowPlayingOpen = false))
+        assertFalse(CapsuleState.resolve(true, hasSong = true, nowPlayingOpen = true))
+    }
+
+    @Test fun featuredAlbumsPickOrdering() {
+        fun song(id: Long, album: String) =
+            Song(id, "t$id", "artist", album, 1, 1000, 0, id, "/Music/$id.mp3")
+        val songs = listOf(
+            song(1, "کم"), song(2, "کم"),
+            song(3, "زیاد"), song(4, "زیاد"), song(5, "زیاد"),
+            song(6, "محبوب"), song(7, ""), song(8, "  "))
+        val picked = FeaturedAlbums.pick(songs, favoriteIds = setOf(6L), max = 8)
+        assertEquals(listOf("زیاد", "محبوب", "کم"), picked.map { it.title })
+        assertEquals(2, FeaturedAlbums.pick(songs, emptySet(), max = 2).size)
+        assertTrue(FeaturedAlbums.pick(songs, emptySet(), max = 0).isEmpty())
+        val favAlbum = picked.first { it.title == "محبوب" }
+        assertTrue(FeaturedAlbums.allFavorite(favAlbum, setOf(6L)))
+        assertFalse(FeaturedAlbums.allFavorite(favAlbum, emptySet()))
+    }
+
+    // نسخهٔ ۱٫۱۵٫۱: جای مینی‌پلیر و کنتراست کپسول در همهٔ پالت‌ها/حالت‌ها
+    @Test fun miniPlayerLayoutAndCapsuleContrast() {
+        assertTrue(MiniPlayerLayout.BOTTOM_GAP_DP in 8f..12f)
+        // نوار پیشرفت: تورفتگی هم‌تراز محتوا و فاصله از لبهٔ پایین
+        assertTrue(MiniPlayerLayout.PROGRESS_INSET_DP in 16f..20f)
+        assertTrue(MiniPlayerLayout.PROGRESS_BOTTOM_GAP_DP >= 10f)
+        assertTrue(MiniPlayerLayout.PROGRESS_THICKNESS_DP in 3f..5f)
+        for (spec in Palettes.all) {
+            val bg = MiniPlayerLayout.capsuleBg(spec.primary)
+            assertTrue(Contrast.ratio(Contrast.ensure(0xFFFFFFFF.toInt(), bg), bg) >= 4.5)
+            assertTrue(Contrast.ratio(
+                Contrast.ensure(0xFFC7D8DE.toInt(), bg), bg) >= 4.5)
+            // برچسب زبانهٔ انتخاب‌شده/نشده در شب و روز
+            assertTrue(Contrast.ratio(
+                Contrast.ensure(0xFFFFFFFF.toInt(), spec.primary), spec.primary) >= 4.5)
+        }
+        // هدر تک‌خطی: بازهٔ autosize عنوان همیشه معتبر است
+        val (min, max) = AutoSizeMath.range(21f)
+        assertTrue(min < max)
+    }
+
+    // نسخهٔ ۱٫۱۵٫۲: بلور/شیشهٔ کپسول، شعاع کاور، فاصله‌ها و ناوبری خانه
+    @Test fun capsuleGlassCoverRadiusSpacingAndNav() {
+        // فاصلهٔ EQ تا دکمهٔ پخش و متن از کاور دست‌کم ۱۰dp است
+        assertTrue(MiniPlayerLayout.EQ_GAP_DP >= 10f)
+        assertTrue(MiniPlayerLayout.TEXT_GAP_DP >= 10f)
+        // شعاع کاور هم‌خانواده با کپسول گرد (حدود یک‌سوم اندازه)
+        assertEquals(14f, MiniPlayerLayout.coverRadiusDp(42f), 0.01f)
+        assertTrue(MiniPlayerLayout.coverRadiusDp(56f) in 16f..20f)
+        assertTrue(MiniPlayerLayout.coverRadiusDp(148f) <= 20f)
+        // کنتراست متن روی ته‌رنگ شیشه‌ای در بدترین حالت (روی سفید) و
+        // هر سه سبک رابط و هر ۷ پالت دست‌کم ۴٫۵:۱ می‌ماند
+        for (style in UiStyle.values()) {
+            assertTrue(MiniPlayerLayout.tintAlpha(style) in 0xB0..0xF2)
+            for (spec in Palettes.all) {
+                val bg = MiniPlayerLayout.effectiveBg(spec.primary, style)
+                assertTrue(Contrast.ratio(
+                    Contrast.ensure(0xFFFFFFFF.toInt(), bg), bg) >= 4.5)
+                assertTrue(Contrast.ratio(
+                    Contrast.ensure(0xFFC7D8DE.toInt(), bg), bg) >= 4.5)
+            }
+        }
+        // ناوبری خانه: هر درخواست Local/Stream همیشه به همان بخش می‌رود،
+        // از هر بخش فعلی (محلی/استریم/موسیقی) و در هر دو جهت
+        for (requested in listOf(LibraryBrowse.TAB_LOCAL, LibraryBrowse.TAB_STREAM)) {
+            assertEquals(requested, LibraryBrowse.resolveHomeTab(requested))
+        }
+        assertEquals(LibraryBrowse.TAB_LOCAL,
+            LibraryBrowse.resolveHomeTab(LibraryBrowse.TAB_MUSIC))
+    }
+
+    // نسخهٔ ۱٫۱۵٫۳: مینی‌پلیر شناور بدون نوار پس‌زمینه + کش پرامپت AI
+    @Test fun floatingMiniScrimAndPromptCaching() {
+        // گرادیان پشت کپسول: بالا شفاف، پایین تیره‌تر ولی هرگز جامد نیست
+        for (dark in listOf(true, false)) {
+            val a = MiniPlayerLayout.scrimAlphas(dark)
+            assertEquals(0, a[0])
+            assertTrue(a[1] in 1..0x80)
+            assertTrue(a[2] > a[1] && a[2] < 0xB0)
+        }
+        assertTrue(MiniPlayerLayout.SCRIM_TOP_DP >= 40f)
+        assertTrue(MiniPlayerLayout.LIST_BOTTOM_PAD_DP >= 88f)
+        assertTrue(MiniPlayerLayout.BOTTOM_GAP_DP in 8f..12f)
+
+        val sys = AiPrompts.system(true)
+        val msgs = listOf(AiMessage("user", "سؤال اول"),
+            AiMessage("system", sys), AiMessage("user", "سؤال متغیر"))
+        // OpenRouter: سیستم اول با cache_control، سؤال متغیر آخر
+        val or = AiProtocol.requestBody(AiProvider.OPENROUTER, "m", msgs)
+        assertTrue(or.indexOf("\"role\":\"system\"") < or.indexOf("سؤال اول"))
+        assertTrue(or.contains("\"cache_control\":{\"type\":\"ephemeral\"}"))
+        assertTrue(or.lastIndexOf("سؤال متغیر") > or.indexOf("cache_control"))
+        // بدون کش: هیچ فیلد کشی نیست (تلاش دوباره)
+        val orNo = AiProtocol.requestBody(AiProvider.OPENROUTER, "m", msgs, useCache = false)
+        assertFalse(orNo.contains("cache_control"))
+        // OpenAI: کلید کش ثابت و سیستم اول؛ بدون cache_control
+        val oa = AiProtocol.requestBody(AiProvider.OPENAI, "gpt-4o-mini", msgs)
+        assertTrue(oa.contains("\"prompt_cache_key\":\"${AiProtocol.PROMPT_CACHE_KEY}\""))
+        assertFalse(oa.contains("cache_control"))
+        assertTrue(oa.indexOf("\"role\":\"system\"") < oa.indexOf("سؤال اول"))
+        // Meta/سفارشی: هیچ فیلد کش ناشناخته‌ای نیست، فقط پیشوند پایدار
+        for (prov in listOf(AiProvider.META, AiProvider.CUSTOM)) {
+            val b = AiProtocol.requestBody(prov, "m", msgs)
+            assertFalse(b.contains("cache_control"))
+            assertFalse(b.contains("prompt_cache_key"))
+            assertTrue(b.indexOf("\"role\":\"system\"") < b.indexOf("سؤال اول"))
+        }
+        // Gemini: systemInstruction قبل از contents (کش ضمنی)
+        val ge = AiProtocol.requestBody(AiProvider.GEMINI, "gemini-2.5-flash", msgs)
+        assertTrue(ge.indexOf("systemInstruction") < ge.indexOf("\"contents\""))
+        assertTrue(ge.indexOf("systemInstruction") < ge.indexOf("سؤال متغیر"))
+        // پیشوند ثابت در دو درخواست با سؤال متفاوت بایت‌به‌بایت یکی است
+        val b1 = AiProtocol.requestBody(AiProvider.OPENROUTER, "m",
+            listOf(AiMessage("system", sys), AiMessage("user", "الف")))
+        val b2 = AiProtocol.requestBody(AiProvider.OPENROUTER, "m",
+            listOf(AiMessage("system", sys), AiMessage("user", "ب")))
+        val prefix = b1.substringBefore("الف")
+        assertTrue(b2.startsWith(prefix.dropLast(20)))
+        // خطای فیلد کش و خواندن توکن کش از پاسخ‌ها
+        assertTrue(AiProtocol.isCacheFieldError(400, "cache_control not supported"))
+        assertFalse(AiProtocol.isCacheFieldError(400, "bad model"))
+        assertFalse(AiProtocol.isCacheFieldError(401, "cache"))
+        assertEquals(128, AiProtocol.parseCachedTokens(
+            "{\"usage\":{\"prompt_tokens_details\":{\"cached_tokens\":128}}}"))
+        assertEquals(64, AiProtocol.parseCachedTokens(
+            "{\"usage\":{\"cache_read_input_tokens\":64}}"))
+        assertEquals(32, AiProtocol.parseCachedTokens(
+            "{\"usageMetadata\":{\"cachedContentTokenCount\":32}}"))
+        assertNull(AiProtocol.parseCachedTokens("{\"usage\":{}}"))
+    }
+
+    @Test fun setupWizardStepsAndPermissions() {
+        assertEquals(5, SetupWizard.STEP_COUNT)
+        assertEquals(0, SetupWizard.clampStep(-3))
+        assertEquals(4, SetupWizard.clampStep(99))
+        assertEquals(1, SetupWizard.next(0))
+        assertEquals(4, SetupWizard.next(4))
+        assertEquals(0, SetupWizard.prev(0))
+        assertEquals(3, SetupWizard.prev(4))
+        assertTrue(SetupWizard.isLast(4)); assertFalse(SetupWizard.isLast(3))
+        // حالت اجازه: داده‌شده / نخواسته / ردشده / رد دائمی
+        assertEquals(SetupWizard.PermissionState.GRANTED,
+            SetupWizard.permissionState(true, true, false))
+        assertEquals(SetupWizard.PermissionState.NOT_ASKED,
+            SetupWizard.permissionState(false, false, false))
+        assertEquals(SetupWizard.PermissionState.DENIED,
+            SetupWizard.permissionState(false, true, true))
+        assertEquals(SetupWizard.PermissionState.PERMANENTLY_DENIED,
+            SetupWizard.permissionState(false, true, false))
+        // اجازه‌ها به تفکیک نسخهٔ اندروید
+        assertEquals(listOf("android.permission.READ_MEDIA_VIDEO",
+            "android.permission.READ_MEDIA_AUDIO"),
+            SetupWizard.permissionsForSdk(33))
+        assertEquals(listOf("android.permission.READ_EXTERNAL_STORAGE"),
+            SetupWizard.permissionsForSdk(31))
+    }
+
+    @Test fun sharedCoverTransitionGeometry() {
+        // کاور ۴۸dp ردیف در (100,800) به کاور 340dp پلیر در (40,200)
+        val tr = SharedCoverTransition.fromTo(100, 800, 144, 144, 40, 200, 1020, 1020)
+        assertEquals(144f / 1020f, tr.scaleX, 0.001f)
+        assertEquals(60f, tr.translationX, 0.001f)
+        assertEquals(600f, tr.translationY, 0.001f)
+        // مبدأ نامعتبر: بدون تبدیل
+        val bad = SharedCoverTransition.fromTo(0, 0, 0, 0, 40, 200, 1020, 1020)
+        assertEquals(1f, bad.scaleX, 0.001f)
+        assertEquals(0f, bad.translationX, 0.001f)
+        assertTrue(SharedCoverTransition.DURATION_MS >= 400)
+    }
+
+    // نسخهٔ ۱٫۱۶٫۱: اطلاعات غنی AI از ویکی‌پدیا + جهت انیمیشن تعویض آهنگ
+    @Test fun wikipediaLinksAndTrackDirection() {
+        // ساخت آدرس‌ها: جستجو، خلاصه و لینک‌های جستجوی معتبر
+        assertTrue(Wikipedia.searchUrl("en", "Dune 2021")
+            .startsWith("https://en.wikipedia.org/w/api.php?"))
+        assertTrue(Wikipedia.searchUrl("en", "Dune 2021").contains("Dune+2021"))
+        assertEquals("https://fa.wikipedia.org/api/rest_v1/page/summary/" +
+            Wikipedia.enc("هایده").replace("+", "%20"),
+            Wikipedia.summaryUrl("fa", "هایده"))
+        assertTrue(Wikipedia.imdbSearchUrl("Dune", 2021)
+            .startsWith("https://www.imdb.com/find/?q=Dune+2021"))
+        assertTrue(Wikipedia.youtubeSearchUrl("Dune trailer")
+            .contains("youtube.com/results?search_query=Dune+trailer"))
+        assertTrue(Wikipedia.spotifySearchUrl("Hayedeh")
+            .startsWith("https://open.spotify.com/search/Hayedeh"))
+        // ترتیب زبان: عنوان فارسی اول fa، انگلیسی اول en
+        assertEquals(listOf("fa", "en"), Wikipedia.langOrder("هایده", false))
+        assertEquals(listOf("en", "fa"), Wikipedia.langOrder("Dune", false))
+        assertEquals(listOf("fa", "en"), Wikipedia.langOrder("Dune", true))
+        // خواندن پاسخ جستجو و خلاصه (عکس و لینک واقعی، نه ساختهٔ مدل)
+        val search = "{\"query\":{\"search\":[{\"title\":\"Dune (2021 film)\"}]}}"
+        assertEquals("Dune (2021 film)", Wikipedia.parseSearchTitle(search))
+        assertNull(Wikipedia.parseSearchTitle("{\"query\":{\"search\":[]}}"))
+        val summary = "{\"title\":\"Dune (2021 film)\"," +
+            "\"thumbnail\":{\"source\":\"https://upload.wikimedia.org/dune.jpg\"}," +
+            "\"extract\":\"A 2021 epic film.\"," +
+            "\"content_urls\":{\"desktop\":{\"page\":" +
+            "\"https://en.wikipedia.org/wiki/Dune_(2021_film)\"}}}"
+        val page = Wikipedia.parseSummary(summary, "en")!!
+        assertEquals("Dune (2021 film)", page.title)
+        assertEquals("https://upload.wikimedia.org/dune.jpg", page.thumbnailUrl)
+        assertEquals("https://en.wikipedia.org/wiki/Dune_(2021_film)", page.pageUrl)
+        assertTrue(page.extract.contains("epic"))
+        // بدون بندانگشتی/لینک: صفحه با آدرس ساخته‌شده برمی‌گردد
+        val bare = Wikipedia.parseSummary(
+            "{\"title\":\"Hayedeh\",\"extract\":\"Singer.\"}", "en")!!
+        assertNull(bare.thumbnailUrl)
+        assertEquals("https://en.wikipedia.org/wiki/Hayedeh", bare.pageUrl)
+        assertNull(Wikipedia.parseSummary("{}", "en"))
+        // جهت تعویض آهنگ: راهنمای صریح، شاخص صف، تکرار همه و RTL
+        assertEquals(1, TrackChange.direction(1, 0, 5, false))
+        assertEquals(-1, TrackChange.direction(-1, 5, 0, false))
+        assertEquals(1, TrackChange.direction(0, 3, 2, false))
+        assertEquals(-1, TrackChange.direction(0, 1, 2, false))
+        assertEquals(1, TrackChange.direction(0, 0, 9, false, queueSize = 10))
+        assertEquals(48f, TrackChange.fromXDp(1, true), 0.001f)
+        assertEquals(-48f, TrackChange.fromXDp(1, false), 0.001f)
+        assertEquals(48f, TrackChange.fromXDp(-1, false), 0.001f)
+    }
+
+    @Test fun setupPaletteArrowsAndSlide() {
+        // هر ۷ دایره داخل کارت: قطر + فاصله از عرض داخلی کمتر است
+        for (inner in listOf(260f, 300f, 340f)) {
+            val d = SetupWizard.paletteCircleDp(inner, 7, selected = true)
+            assertTrue(d * 7 <= inner)
+            assertTrue(SetupWizard.paletteCircleDp(inner, 7, false) <= d)
+        }
+        // جهت لغزش اسلاید و شورون ادامه در هر دو زبان
+        assertEquals(84f, SetupWizard.slideFromXDp(1, true), 0.001f)
+        assertEquals(-84f, SetupWizard.slideFromXDp(1, false), 0.001f)
+        assertEquals(-84f, SetupWizard.slideFromXDp(-1, true), 0.001f)
+        assertTrue(SetupWizard.continueChevronFlip(true))
+        assertFalse(SetupWizard.continueChevronFlip(false))
+    }
+
+    @Test fun artistPhotoVerification() {
+        // Deezer: تطبیق نام دقیق/نزدیک و رد نام بی‌ربط و عکس خالی
+        assertTrue(Deezer.nameMatches("Habib", "Habib"))
+        assertTrue(Deezer.nameMatches("Habib", "Habib Mohebian"))
+        assertTrue(Deezer.nameMatches("Hayedeh", "hayedeh"))
+        assertFalse(Deezer.nameMatches("Habib", "Habibi"))
+        assertFalse(Deezer.nameMatches("Habib", "Someone Else"))
+        assertNull(Deezer.usablePicture(
+            "https://cdn-images.dzcdn.net/images/artist//1000x1000.jpg"))
+        val deezerJson = "{\"data\":[{\"id\":1,\"name\":\"Someone Else\"," +
+            "\"link\":\"https://deezer.com/a\"," +
+            "\"picture_medium\":\"https://cdn/x.jpg\"}," +
+            "{\"id\":2,\"name\":\"Habib\",\"link\":\"https://deezer.com/b\"," +
+            "\"picture_xl\":\"https://cdn/habib-xl.jpg\"}]}"
+        val picked = Deezer.pick("Habib", Deezer.parseArtists(deezerJson))!!
+        assertEquals("https://cdn/habib-xl.jpg", picked.pictureUrl)
+        assertNull(Deezer.pick("Nobody", Deezer.parseArtists(deezerJson)))
+        assertTrue(Deezer.searchUrl("Habib")
+            .startsWith("https://api.deezer.com/search/artist?q=Habib"))
+        // ویکی‌پدیا: صفحهٔ نامربوط «Habib» رد، خواننده قبول
+        val wrong = Wikipedia.Page("Habib", "An Arabic word meaning beloved.",
+            "https://upload.wikimedia.org/wrong.jpg",
+            "https://en.wikipedia.org/wiki/Habib", "en", "Arabic term", "standard")
+        assertFalse(Wikipedia.isVerified(wrong, Wikipedia.Kind.ARTIST))
+        val singer = Wikipedia.Page("Habib (singer)",
+            "Habib Mohebian was an Iranian singer and musician.",
+            "https://upload.wikimedia.org/habib.jpg",
+            "https://en.wikipedia.org/wiki/Habib_(singer)", "en",
+            "Iranian singer", "standard")
+        assertTrue(Wikipedia.isVerified(singer, Wikipedia.Kind.ARTIST))
+        val disambig = singer.copy(title = "Habib", type = "disambiguation",
+            extract = "Habib may refer to several singers.")
+        assertFalse(Wikipedia.isVerified(disambig, Wikipedia.Kind.ARTIST))
+        val faSinger = Wikipedia.Page("حبیب محبیان", "حبیب محبیان خوانندهٔ ایرانی بود.",
+            null, "https://fa.wikipedia.org/wiki/x", "fa", "", "standard")
+        assertTrue(Wikipedia.isVerified(faSinger, Wikipedia.Kind.ARTIST))
+        // فیلم: فقط صفحهٔ فیلم/سریال
+        val film = Wikipedia.Page("Dune (2021 film)", "A 2021 epic film.",
+            null, "https://en.wikipedia.org/wiki/Dune", "en", "2021 film", "standard")
+        assertTrue(Wikipedia.isVerified(film, Wikipedia.Kind.MOVIE))
+        assertFalse(Wikipedia.isVerified(wrong, Wikipedia.Kind.MOVIE))
+        assertEquals("Habib singer",
+            Wikipedia.disambiguatedQuery("Habib", Wikipedia.Kind.ARTIST, "en"))
+        assertEquals("حبیب خواننده",
+            Wikipedia.disambiguatedQuery("حبیب", Wikipedia.Kind.ARTIST, "fa"))
+        // چند نتیجهٔ جستجو خوانده می‌شود تا صفحهٔ تأییدشده پیدا شود
+        val titles = Wikipedia.parseSearchTitles(
+            "{\"query\":{\"search\":[{\"title\":\"Habib\"},{\"title\":\"Habib (singer)\"}]}}")
+        assertEquals(listOf("Habib", "Habib (singer)"), titles)
+    }
+
+    @Test fun moviePosterExactMatch() {
+        // نمونهٔ مرتضی: پوستر The Odyssey برای Project Hail Mary رد است
+        assertFalse(Wikipedia.titleMatches("Project Hail Mary",
+            "The Odyssey (2026 film)", 2026))
+        assertTrue(Wikipedia.titleMatches("Project Hail Mary",
+            "Project Hail Mary (film)", 2026))
+        assertTrue(Wikipedia.titleMatches("Dune", "Dune (2021 film)", 2021))
+        assertFalse(Wikipedia.titleMatches("Dune", "Dune (1984 film)", 2021))
+        assertTrue(Wikipedia.titleMatches("The Odyssey", "Odyssey (2026 film)", 2026))
+        // iTunes: عنوان دقیق + سال خوانا، artwork بزرگ می‌شود
+        val itunes = "{\"resultCount\":2,\"results\":[" +
+            "{\"wrapperType\":\"track\",\"kind\":\"feature-movie\"," +
+            "\"trackName\":\"The Odyssey\",\"artworkUrl100\":" +
+            "\"https://is1-ssl.mzstatic.com/image/thumb/odyssey/100x100bb.jpg\"," +
+            "\"releaseDate\":\"2026-07-17T07:00:00Z\"," +
+            "\"trackViewUrl\":\"https://tv.apple.com/odyssey\"}," +
+            "{\"wrapperType\":\"track\",\"kind\":\"feature-movie\"," +
+            "\"trackName\":\"Project Hail Mary\",\"artworkUrl100\":" +
+            "\"https://is1-ssl.mzstatic.com/image/thumb/phm/100x100bb.jpg\"," +
+            "\"releaseDate\":\"2026-03-20T07:00:00Z\"," +
+            "\"trackViewUrl\":\"https://tv.apple.com/phm\"}]}"
+        val movies = MoviePoster.parseItunes(itunes)
+        assertEquals(2, movies.size)
+        val picked = MoviePoster.pick("Project Hail Mary", 2026, movies)!!
+        assertEquals("Project Hail Mary", picked.title)
+        assertTrue(picked.imageUrl.contains("600x600bb"))
+        assertEquals("Apple TV (iTunes)", picked.source)
+        // سال اشتباه و عنوان ناموجود = بدون پوستر
+        assertNull(MoviePoster.pick("Project Hail Mary", 1999, movies))
+        assertNull(MoviePoster.pick("Interstellar", 2014, movies))
+        // یک سال اختلاف اکران با عنوان دقیق قبول است
+        assertTrue(MoviePoster.pick("Dune", 2021, listOf(
+            MoviePoster.Poster("Dune", 2020, "https://x/d.jpg", null, "iTunes"))) != null)
+        // هم‌نام‌های بازسازی بدون سال = مبهم، پوستر نمی‌آید
+        assertNull(MoviePoster.pick("Dune", null, listOf(
+            MoviePoster.Poster("Dune", 1984, "https://x/a.jpg", null, "iTunes"),
+            MoviePoster.Poster("Dune", 2021, "https://x/b.jpg", null, "iTunes"))))
+        // سریال از TVMaze: نام دقیق + سال شروع
+        val tvmaze = "[{\"score\":0.9,\"show\":{\"id\":1,\"name\":\"Severance\"," +
+            "\"premiered\":\"2022-02-18\",\"url\":\"https://www.tvmaze.com/shows/1\"," +
+            "\"image\":{\"medium\":\"https://static.tvmaze.com/m.jpg\"," +
+            "\"original\":\"https://static.tvmaze.com/o.jpg\"}}}," +
+            "{\"score\":0.5,\"show\":{\"id\":2,\"name\":\"Severance Package\"," +
+            "\"premiered\":\"2022-01-01\",\"image\":{\"medium\":\"https://x/s.jpg\"}}}]"
+        val shows = MoviePoster.parseTvmaze(tvmaze)
+        val show = MoviePoster.pick("Severance", 2022, shows)!!
+        assertEquals("https://static.tvmaze.com/o.jpg", show.imageUrl)
+        assertEquals("TVMaze", show.source)
+        assertNull(MoviePoster.pick("Severance", 1990, shows))
+        assertTrue(MoviePoster.itunesSearchUrl("Project Hail Mary")
+            .contains("media=movie&entity=movie"))
+        assertTrue(MoviePoster.tvmazeSearchUrl("Severance")
+            .startsWith("https://api.tvmaze.com/search/shows?q=Severance"))
+    }
+
+    @Test fun subtitleLiftWithControls() {
+        // نوار پنهان: همان پوزیشن کاربر؛ نوار ظاهر: بالای نوار
+        assertEquals(0.08f, SubtitleLift.fraction(0.08f, 110, 1000, false), 0.001f)
+        assertEquals(0.11f, SubtitleLift.fraction(0.08f, 110, 1000, true), 0.001f)
+        // پوزیشن بالای کاربر با نوار پایین نمی‌آید
+        assertEquals(0.3f, SubtitleLift.fraction(0.3f, 110, 1000, true), 0.001f)
+        assertEquals(0.08f, SubtitleLift.fraction(0.08f, 110, 0, true), 0.001f)
+    }
+
+    @Test fun glassHighlightAndAspectSizeSource() {
+        // خط برق داخل گوشهٔ گرد می‌ماند و از یک‌سوم عرض جلوتر نمی‌رود
+        assertEquals(24f, GlassHighlight.lineInset(24f, 300), 0.001f)
+        assertEquals(100f, GlassHighlight.lineInset(999f, 300), 0.001f)
+        assertEquals(0f, GlassHighlight.lineInset(-5f, 300), 0.001f)
+        // اندازهٔ ویدیو: ۰×۰ پلیر رد و اولین منبع معتبر انتخاب می‌شود
+        val r = AspectMath.resolveSize(listOf(
+            Triple(0, 0, "رویداد"), Triple(0, 0, "player.videoSize"),
+            Triple(1920, 1080, "قالب ترک ویدیو"),
+            Triple(2262, 1080, "اندازهٔ سطح")))!!
+        assertEquals(1920, r.first); assertEquals("قالب ترک ویدیو", r.third)
+        assertNull(AspectMath.resolveSize(listOf(Triple(0, 0, "x"))))
+        // با اندازهٔ ترک، مقیاس پرکردن واقعی است نه ۱
+        val (dw, dh) = AspectMath.fitSize(2262, 1080, 1920, 1080)
+        val (sx, _) = AspectMath.scale(AspectMath.MODE_FILL, 2262, 1080, dw, dh, 1920, 1080)
+        assertTrue(sx > 1f)
+    }
+
+    @Test fun tvModeDetectionAndRemote() {
+        // تشخیص تلویزیون: نوع رابط تلویزیون یا ویژگی leanback؛ گوشی هیچ‌کدام
+        assertTrue(TvMode.isTv(
+            android.content.res.Configuration.UI_MODE_TYPE_TELEVISION, false))
+        assertTrue(TvMode.isTv(
+            android.content.res.Configuration.UI_MODE_TYPE_NORMAL, true))
+        assertTrue(!TvMode.isTv(
+            android.content.res.Configuration.UI_MODE_TYPE_NORMAL, false))
+        // نگاشت کلید ریموت
+        assertEquals(TvMode.RemoteAction.TOGGLE_PLAY,
+            TvMode.remoteAction(android.view.KeyEvent.KEYCODE_DPAD_CENTER))
+        assertEquals(TvMode.RemoteAction.SEEK_BACK,
+            TvMode.remoteAction(android.view.KeyEvent.KEYCODE_DPAD_LEFT))
+        assertEquals(TvMode.RemoteAction.SEEK_FORWARD,
+            TvMode.remoteAction(android.view.KeyEvent.KEYCODE_DPAD_RIGHT))
+        assertEquals(TvMode.RemoteAction.SHOW_CONTROLS,
+            TvMode.remoteAction(android.view.KeyEvent.KEYCODE_DPAD_UP))
+        assertEquals(TvMode.RemoteAction.NONE,
+            TvMode.remoteAction(android.view.KeyEvent.KEYCODE_VOLUME_UP))
+        // پیشرفت ادامهٔ تماشا
+        assertEquals(0.5f, TvMode.progressFraction(5000, 10000), 0.001f)
+        assertEquals(0f, TvMode.progressFraction(5000, 0), 0.001f)
+        assertEquals(1f, TvMode.progressFraction(20000, 10000), 0.001f)
+        // کنتراست متن تلویزیون روی پس‌زمینهٔ تیرهٔ هر ۷ پالت ≥۴٫۵:۱
+        for (spec in Palettes.all) {
+            val text = Contrast.ensure(0xFFFFFFFF.toInt(), spec.deep)
+            assertTrue("contrast ${spec.id}",
+                Contrast.ratio(text, spec.deep) >= 4.5)
+            val dim = Contrast.ensure(blend(0xFFFFFFFF.toInt(), spec.deep, 0.35f), spec.deep)
+            assertTrue("dim contrast ${spec.id}",
+                Contrast.ratio(dim, spec.deep) >= 4.5)
+        }
+    }
+
+    @Test fun videoOrientationFromSize() {
+        assertFalse(VideoOrientation.isPortrait(1920, 1080, 0))
+        assertTrue(VideoOrientation.isPortrait(1080, 1920, 0))
+        assertTrue(VideoOrientation.isPortrait(1920, 1080, 90))
+        assertTrue(VideoOrientation.isPortrait(1920, 1080, 270))
+        assertFalse(VideoOrientation.isPortrait(1080, 1080, 0))
+        assertFalse(VideoOrientation.isPortrait(720, 960, 0, 2f))
+        assertFalse(VideoOrientation.isPortrait(0, 0, 0))
+    }
+
+    // فریم‌سازی واقعی فاز ۱ (۸ دی ۱۴۰۵)
+    @Test fun frameInterpolationEligibility() {
+        assertTrue(FrameInterpolation.eligible(1920, 1080, false))
+        assertFalse(FrameInterpolation.eligible(0, 0, false))
+        assertFalse(FrameInterpolation.eligible(3840, 2160, false))
+        assertFalse(FrameInterpolation.eligible(1280, 720, true))
+        assertEquals(1280 to 720, FrameInterpolation.storageSize(0, 0))
+        assertEquals(42, FrameInterpolation.presentationDelayMs(23.976f))
+        assertEquals(33, FrameInterpolation.presentationDelayMs(30f))
+        assertEquals(42, FrameInterpolation.presentationDelayMs(-1f))
+        assertEquals(17, FrameInterpolation.presentationDelayMs(60f))
+        assertEquals(1920 to 1080, FrameInterpolation.storageSize(1920, 1080))
+        val (w, h) = FrameInterpolation.storageSize(3840, 2160)
+        assertTrue(w.toLong() * h <= FrameInterpolation.MAX_PIXELS && w % 2 == 0 && h % 2 == 0)
+    }
+
+    @Test fun framePacerInterpolatesBetweenFrames() {
+        val vsync = 16_666_667L
+        val p24 = 41_666_667L
+        val frames = listOf(PacedFrame(1, 0L), PacedFrame(2, p24))
+        val mid = FramePacer.pick(frames, p24 / 2, vsync)!!
+        assertEquals(1, mid.a); assertEquals(2, mid.b)
+        assertEquals(0.5f, mid.alpha, 0.01f)
+        // پیش از اولین فریم و بعد از آخرین فریم فقط یک فریم
+        assertEquals(PaceDecision(1, -1, 0f), FramePacer.pick(frames, -5L, vsync))
+        assertEquals(PaceDecision(2, -1, 0f), FramePacer.pick(frames, p24 + 1, vsync))
+        // منبع ۶۰ فریمی روی نمایشگر ۶۰ هرتز: بدون فریم‌سازی
+        val f60 = listOf(PacedFrame(1, 0L), PacedFrame(2, vsync))
+        assertEquals(-1, FramePacer.pick(f60, vsync / 2, vsync)!!.b)
+        // وقفهٔ طولانی: بدون فریم‌سازی
+        val gap = listOf(PacedFrame(1, 0L), PacedFrame(2, 200_000_000L))
+        assertEquals(-1, FramePacer.pick(gap, 100_000_000L, vsync)!!.b)
+        assertNull(FramePacer.pick(emptyList(), 0L, vsync))
+    }
+
+    @Test fun frameClockUsesDecoderTimestampWhenValid() {
+        val c = FrameClock()
+        assertEquals(1_040_000_000L, c.effective(1_040_000_000L, 1_000_000_000L))
+        assertFalse(c.usingArrival)
+        val e = c.effective(0L, 2_000_000_000L)
+        assertTrue(c.usingArrival)
+        assertTrue(e > 2_000_000_000L)
+    }
+
+    @Test fun interpDoubleRateQuantizeAndDisplayMode() {
+        assertEquals(PaceDecision(1, -1, 0f), FramePacer.quantizeDouble(PaceDecision(1, 2, 0.2f)))
+        assertEquals(PaceDecision(1, 2, 0.5f), FramePacer.quantizeDouble(PaceDecision(1, 2, 0.4f)))
+        assertEquals(PaceDecision(2, -1, 0f), FramePacer.quantizeDouble(PaceDecision(1, 2, 0.8f)))
+        assertEquals(PaceDecision(3, -1, 0f), FramePacer.quantizeDouble(PaceDecision(3, -1, 0f)))
+        val m60 = listOf(1 to 60f)
+        assertNull(InterpDisplayModes.pick(m60, 48f))
+        assertEquals(1 to 60f, InterpDisplayModes.pick(m60, 60f))
+        val m = listOf(1 to 60f, 2 to 90f, 3 to 120f, 4 to 96f)
+        assertEquals(4 to 96f, InterpDisplayModes.pick(m, 48f))
+        assertEquals(1 to 60f, InterpDisplayModes.pick(m, 59.94f))
+    }
+
+    @Test fun upscaleTargetSize() {
+        // 720p سینمایی روی صفحهٔ 2262×1080: ضریب ۱٫۷۷
+        assertEquals(2262 to 950, UpscaleSize.target(1280, 538, 1080, 2262))
+        // 1080p روی همان صفحه: بزرگ‌نمایی لازم نیست
+        assertNull(UpscaleSize.target(1920, 1080, 2262, 1080))
+        // 480p: سقف ۲ برابر
+        assertEquals(1708 to 960, UpscaleSize.target(854, 480, 2262, 1080))
+        // عمودی
+        assertEquals(1080 to 1920, UpscaleSize.target(720, 1280, 2262, 1080)?.let { it })
+        assertEquals(SharpenMode.CAS, SharpenMode.effective(SharpenMode.AI))
+        val c = EffectChain.compose(adjustmentsActive = false, lutActive = false, casActive = true,
+            sharpenMode = SharpenMode.FSR1, upscale = true)
+        assertTrue(c.upscale)
+        val off = EffectChain.compose(adjustmentsActive = false, lutActive = false, casActive = false,
+            sharpenMode = SharpenMode.FSR1, upscale = true)
+        assertFalse(off.upscale)
+    }
+}

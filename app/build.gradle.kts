@@ -31,11 +31,11 @@ val localProps = Properties().apply {
 val vibeLogKey: String = (localProps.getProperty("vibe.log.key") ?: System.getenv("VIBE_LOG_KEY") ?: "").trim()
 val appVersionCode = 58 + buildNumber.coerceAtLeast(1)
 android {
-    namespace = "com.morteza.vivlume"
+    namespace = "com.vivlume.media"
     compileSdk = 35
     buildToolsVersion = "35.0.0"
     defaultConfig {
-        applicationId = "com.morteza.vivlume"
+        applicationId = "com.vivlume.media"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode
