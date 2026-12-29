@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vibe Player — سینمای شخصی تو</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&family=Vazirmatn:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="hark.css" />
+    <link rel="stylesheet" href="hark-hero.css" />
+    <style>
+      :root {
+        --sans: "Vazirmatn", "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      body { font-family: var(--sans); }
+      .x-ltr { direction: ltr; unicode-bidi: isolate; }
+    </style>
+  </head>
+  <body>
+    <div class="page" id="top">
+      <header class="nav glass" data-auto></header>
+      <main class="main">
+        <section class="hero">
+          <img class="hero__img" src="vibe-banner.png" alt="لوگوی Vibe Player، دکمهٔ پخش طلایی" />
+          <div class="hero__copy">
+            <p class="hero__eyebrow">پخش‌کنندهٔ رایگان و متن‌باز اندروید</p>
+            <h1>Vibe Player — سینمای شخصی تو.</h1>
+            <p class="hero__sub">پخش‌کنندهٔ ویدیو و موسیقی با کدک‌های کامل FFmpeg و رابط WinUI 3.</p>
+            <p class="hero__meta">رایگان · متن‌باز · اندروید و Android TV · فارسی و انگلیسی</p>
+          </div>
+          <aside class="callout" aria-label="دانلود">
+            <p class="callout__head"><span class="hark-mark" data-size="16"></span> قدم بعدی</p>
+            <p class="callout__lead"><strong>نصبش کن و امتحانش کن.</strong> رایگان، با مجوز MIT.</p>
+            <p class="fineprint">Android 8.0 به بالا، حدود ۳۷ مگابایت</p>
+            <a class="btn" href="https://github.com/MajorMorteza/Vibe-Player/releases/download/v0.0.4/VibePlayer-0.0.4.apk" target="_blank" rel="noopener">دانلود APK نسخهٔ 0.0.4</a>
+          </aside>
+        </section>
+
+        <section class="section" id="features" data-nav="امکانات">
+          <div class="head">
+            <p class="head__eyebrow">امکانات</p>
+            <h2>هر چیزی که از یک پلیر کامل می‌خواهی، با ظاهر Fluent ویندوز ۱۱.</h2>
+          </div>
+          <div class="cards">
+            <div>
+              <h3>پخش‌کنندهٔ ویدیو</h3>
+              <p>کنترل‌های شبیه یوتیوب با نوار شیشه‌ای Acrylic، قفل، تکرار A-B، تایمر خواب و ادامه از همان‌جا.</p>
+            </div>
+            <div>
+              <h3>ژست‌ها</h3>
+              <p>کشیدن سمت چپ برای روشنایی، سمت راست برای صدا، افقی برای جلو/عقب با پیش‌نمایش، دو ضربه برای پرش.</p>
+            </div>
+            <div>
+              <h3>سرعت و نسبت تصویر</h3>
+              <p>سرعت ۰٫۲۵ تا ۳ برابر؛ Fit، Fill، Crop، Stretch، 16:9، 4:3.</p>
+            </div>
+            <div>
+              <h3>زیرنویس و صدا</h3>
+              <p>زیرنویس داخلی و خارجی (srt، vtt، ass) با تنظیم تأخیر، رنگ، اندازه و جا؛ انتخاب ترک صدا.</p>
+            </div>
+            <div>
+              <h3>کدک‌های کامل FFmpeg</h3>
+              <p>AC3/E-AC3 (دالبی)، DTS، TrueHD، FLAC، Opus و رمزگشایی نرم‌افزاری وقتی گوشی سخت‌افزارش رو نداره.</p>
+            </div>
+            <div>
+              <h3>تصویر</h3>
+              <p>روشنایی، کنتراست و اشباع زنده، ۳۶ پریست LUT و وارد کردن فایل cube، شارپنینگ AMD FidelityFX CAS.</p>
+            </div>
+            <div>
+              <h3>استریم</h3>
+              <p>لینک مستقیم MP4/WebM، HLS و DASH با تاریخچه.</p>
+            </div>
+            <div>
+              <h3>موزیک‌پلیر <span class="pill">آزمایشی</span></h3>
+              <p>آلبوم، هنرمند، پلی‌لیست، اکولایزر، متن همگام lrc، پخش در پس‌زمینه.</p>
+            </div>
+            <div>
+              <h3>گاوصندوق</h3>
+              <p>گاوصندوق رمزنگاری‌شده (AES با PIN) برای ویدیوهای خصوصی.</p>
+            </div>
+            <div>
+              <h3>دستیار هوش مصنوعی</h3>
+              <p>با کلید خودت (Gemini، OpenAI، OpenRouter، Meta)؛ کلید رمزنگاری‌شده روی گوشی.</p>
+            </div>
+            <div>
+              <h3>Android TV و ظاهر</h3>
+              <p>حالت Android TV / Mi Box با کنترل D-pad، ۷ پالت رنگ، حالت روشن و تیره.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="install" data-nav="نصب">
+          <div class="head">
+            <p class="head__eyebrow">نصب</p>
+            <h2>سه قدم تا اولین فیلم.</h2>
+          </div>
+          <div class="steps">
+            <article class="step">
+              <div class="step__intro"><p class="step__num">۱</p><p class="step__eyebrow">دانلود</p></div>
+              <div>
+                <h3>فایل APK را دانلود کن.</h3>
+                <ul class="step__pills"><li>حدود <b>۳۷</b> مگابایت</li></ul>
+                <div class="links"><a class="btn" href="https://github.com/MajorMorteza/Vibe-Player/releases/download/v0.0.4/VibePlayer-0.0.4.apk" target="_blank" rel="noopener">دانلود APK</a></div>
+              </div>
+            </article>
+            <article class="step">
+              <div class="step__intro"><p class="step__num">۲</p><p class="step__eyebrow">اجازه</p></div>
+              <div>
+                <h3>در صورت درخواست، اجازهٔ «نصب از منابع ناشناس» را بده.</h3>
+              </div>
+            </article>
+            <article class="step">
+              <div class="step__intro"><p class="step__num">۳</p><p class="step__eyebrow">نصب</p></div>
+              <div>
+                <h3>فایل را باز کن و نصب را بزن.</h3>
+              </div>
+            </article>
+          </div>
+          <p class="fineprint">نسخهٔ پیش‌انتشار (0.0.x) است و فعلاً با کلید دیباگ امضا شده؛ اندروید ۸ به بالا.</p>
+        </section>
+
+        <section class="section" id="release" data-nav="نسخه">
+          <div class="head">
+            <p class="head__eyebrow">نسخه</p>
+            <h2>آخرین نسخه: <span class="x-ltr">0.0.4</span></h2>
+            <p class="head__sub">منتشرشده ۲۸ دسامبر ۲۰۲۶ <span class="chip">پیش‌انتشار</span></p>
+          </div>
+          <div class="links">
+            <a class="btn" href="https://github.com/MajorMorteza/Vibe-Player/releases/tag/v0.0.4" target="_blank" rel="noopener">صفحهٔ انتشار</a>
+            <a class="btn" href="https://github.com/MajorMorteza/Vibe-Player" target="_blank" rel="noopener">سورس کد</a>
+          </div>
+        </section>
+      </main>
+      <footer class="foot">
+        <p>مجوز MIT. سازنده: MajorMorteza.</p>
+        <nav aria-label="بازگشت به بخش‌ها" data-auto></nav>
+        <a class="badge" href="https://hark.com/" target="_blank" rel="noopener"><span class="hark-mark"></span><span>built by hark</span></a>
+      </footer>
+    </div>
+    <script src="hark.js"></script>
+  </body>
+</html>
