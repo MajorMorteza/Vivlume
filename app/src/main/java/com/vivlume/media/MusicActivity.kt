@@ -34,10 +34,22 @@ import java.util.concurrent.Executors
  * قرصی و پخش‌کنندهٔ تمام‌صفحه به سبک اسپاتیفای + WinUI 3.
  */
 class MusicActivity : Activity() {
+    private companion object {
+        // زبانه‌های کتابخانهٔ موسیقی (0.0.29): کارت‌ها در Home هستند،
+        // Songs فقط فهرست آهنگ‌هاست (درخواست مرتضی)
+        const val TAB_HOME = 0
+        const val TAB_SONGS = 1
+        const val TAB_FAVORITES = 2
+        const val TAB_ALBUMS = 3
+        const val TAB_ARTISTS = 4
+        const val TAB_FOLDERS = 5
+        const val TAB_PLAYLISTS = 6
+    }
+
     private lateinit var prefs: Prefs
     private lateinit var store: MusicStore
     private var songs: List<Song> = emptyList()
-    private var tab = 0 // ۰ آهنگ ۱ علاقه‌مندی ۲ آلبوم ۳ هنرمند ۴ پوشه ۵ پلی‌لیست
+    private var tab = TAB_HOME // ۰ خانه ۱ آهنگ ۲ علاقه‌مندی ۳ آلبوم ۴ هنرمند ۵ پوشه ۶ پلی‌لیست
     private var groupTitle: String? = null
     private var groupSongs: List<Song> = emptyList()
     private var searchQuery = ""
@@ -69,7 +81,7 @@ class MusicActivity : Activity() {
     private var qPos: TextView? = null
     private var qDur: TextView? = null
     private var qSeeking = false
-    // بخش‌های خانهٔ موسیقی بالای لیست آهنگ‌ها کش می‌شوند تا اسکرول
+    // بخش‌های خانهٔ موسیقی کش می‌شوند تا اسکرول
     // افقی کارت‌ها با هر بازسازی لیست از اول شروع نشود
     private var homeSectionsView: LinearLayout? = null
     private var homeSectionsSig = ""
@@ -241,6 +253,12 @@ class MusicActivity : Activity() {
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun afterTextChanged(s: android.text.Editable?) {
                     searchQuery = s?.toString()?.trim() ?: ""
+                    // جستجو نتیجه‌اش فهرست آهنگ‌هاست؛ از Home به Songs برو
+                    if (searchQuery.isNotEmpty() && tab == TAB_HOME &&
+                        groupTitle == null) {
+                        tab = TAB_SONGS
+                        renderTabs()
+                    }
                     renderList()
                 }
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -399,7 +417,7 @@ class MusicActivity : Activity() {
         AppLog.i("Motion", "نوار جستجوی موسیقی جابه‌جا شد")
     }
 
-    private val tabNames = listOf("آهنگ‌ها", "علاقه‌مندی‌ها", "آلبوم‌ها", "هنرمندان", "پوشه‌ها", "پلی‌لیست‌ها")
+    private val tabNames = listOf("خانه", "آهنگ‌ها", "علاقه‌مندی‌ها", "آلبوم‌ها", "هنرمندان", "پوشه‌ها", "پلی‌لیست‌ها")
 
     private fun renderTabs() {
         tabsRow.removeAllViews()
@@ -478,7 +496,7 @@ class MusicActivity : Activity() {
                                 val iconRes: Int, val songs: List<Song>,
                                 val playlist: Playlist? = null,
                                 val isArtist: Boolean = false) : Row()
-    /** بخش‌های خانهٔ موسیقی بالای لیست آهنگ‌ها (0.0.28) */
+    /** بخش‌های خانهٔ موسیقی در زبانهٔ Home (0.0.29) */
     private object HomeRow : Row()
 
     private fun renderList(animate: Boolean = false, fromXDp: Float = 0f) {
@@ -492,35 +510,38 @@ class MusicActivity : Activity() {
                 val list = filtered(MusicSort.sort(groupSongs, prefs.musicSort))
                 rows.addAll(list.map { SongRow(it, list) })
             }
-            tab == 0 -> {
-                // خانهٔ موسیقی: بدون جستجو، بخش‌های کارت/ایستگاه/چارت
-                // بالای لیست آهنگ‌ها می‌آیند و با لیست اسکرول می‌شوند
-                if (searchQuery.isBlank() && songs.isNotEmpty()) rows.add(HomeRow)
+            tab == TAB_HOME -> {
+                // خانهٔ موسیقی (0.0.29): فقط کارت‌های پلی‌لیست،
+                // ایستگاه‌های محلی و ورودی چارت؛ فهرست آهنگ‌ها در
+                // زبانهٔ Songs است تا آن صفحه شلوغ نباشد
+                if (songs.isNotEmpty()) rows.add(HomeRow)
+            }
+            tab == TAB_SONGS -> {
                 val list = filtered(MusicSort.sort(songs, prefs.musicSort))
                 rows.addAll(list.map { SongRow(it, list) })
             }
-            tab == 1 -> {
+            tab == TAB_FAVORITES -> {
                 val list = filtered(MusicSort.sort(
                     songs.filter { store.favorites.contains(it.id) }, prefs.musicSort))
                 rows.addAll(list.map { SongRow(it, list) })
             }
-            tab == 2 -> songs.groupBy { it.album }.entries
+            tab == TAB_ALBUMS -> songs.groupBy { it.album }.entries
                 .sortedBy { it.key.lowercase() }
                 .filter { searchQuery.isBlank() || it.key.contains(searchQuery, true) }
                 .forEach { (album, list) -> rows.add(GroupRow(album,
                     "${list.first().artist} • ${list.size} آهنگ", R.drawable.ic_album, list)) }
-            tab == 3 -> songs.groupBy { it.artist }.entries
+            tab == TAB_ARTISTS -> songs.groupBy { it.artist }.entries
                 .sortedBy { it.key.lowercase() }
                 .filter { searchQuery.isBlank() || it.key.contains(searchQuery, true) }
                 .forEach { (artist, list) -> rows.add(GroupRow(artist,
                     "${list.size} آهنگ", R.drawable.ic_artist, list,
                     isArtist = true)) }
-            tab == 4 -> songs.groupBy { it.folder }.entries
+            tab == TAB_FOLDERS -> songs.groupBy { it.folder }.entries
                 .sortedBy { it.key.lowercase() }
                 .filter { searchQuery.isBlank() || it.key.contains(searchQuery, true) }
                 .forEach { (folder, list) -> rows.add(GroupRow(folder,
                     "${list.size} آهنگ", R.drawable.ic_folder, list)) }
-            tab == 5 -> {
+            tab == TAB_PLAYLISTS -> {
                 for (p in store.playlists) {
                     val list = p.songIds.mapNotNull { id -> songs.firstOrNull { it.id == id } }
                     rows.add(GroupRow(p.name, "${list.size} آهنگ",
@@ -533,8 +554,8 @@ class MusicActivity : Activity() {
             fromXDp = fromXDp, fromYDp = if (fromXDp == 0f) 16f else 0f, dur = 240)
         emptyLabel.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
         if (rows.isEmpty()) emptyLabel.text = L10n.t(when {
-            tab == 1 && groupTitle == null -> "هنوز آهنگی را به علاقه‌مندی‌ها اضافه نکرده‌ای؛ روی قلب کنار آهنگ بزن."
-            tab == 5 && groupTitle == null -> "هنوز پلی‌لیستی نساخته‌ای؛ از منوی هر آهنگ «افزودن به پلی‌لیست» را بزن."
+            tab == TAB_FAVORITES && groupTitle == null -> "هنوز آهنگی را به علاقه‌مندی‌ها اضافه نکرده‌ای؛ روی قلب کنار آهنگ بزن."
+            tab == TAB_PLAYLISTS && groupTitle == null -> "هنوز پلی‌لیستی نساخته‌ای؛ از منوی هر آهنگ «افزودن به پلی‌لیست» را بزن."
             songs.isEmpty() -> "آهنگی روی گوشی پیدا نشد."
             else -> "نتیجه‌ای نیست"
         })
@@ -546,10 +567,9 @@ class MusicActivity : Activity() {
     private fun renderFeatured() {
         if (!::featuredBox.isInitialized) return
         val albums = FeaturedAlbums.pick(songs, store.favorites)
-        // 0.0.28: در زبانهٔ آهنگ‌ها بخش‌های خانهٔ موسیقی جای اسلایدر
-        // آلبوم برگزیده را گرفتند؛ اسلایدر در زبانهٔ آلبوم‌ها می‌ماند
+        // اسلایدر آلبوم برگزیده در زبانهٔ آلبوم‌ها می‌ماند
         val show = groupTitle == null && searchQuery.isBlank() &&
-            tab == 2 && albums.size >= 2
+            tab == TAB_ALBUMS && albums.size >= 2
         if (!show) {
             featuredBox.visibility = View.GONE
             featuredSignature = ""
@@ -735,7 +755,7 @@ class MusicActivity : Activity() {
             Motion.pop(favBtn, 1.35f)
             featuredSignature = ""
             renderFeatured()
-            if (tab == 1) renderList()
+            if (tab == TAB_FAVORITES) renderList()
         }.apply {
             contentDescription = L10n.t(
                 if (allFav) "حذف آلبوم از علاقه‌مندی‌ها" else "افزودن آلبوم به علاقه‌مندی‌ها")
@@ -893,7 +913,7 @@ class MusicActivity : Activity() {
                 if (store.favorites.contains(song.id)) Color.parseColor("#FF6B81")
                 else Palette.textFaint))
             Motion.pop(favBtn, 1.35f)
-            if (tab == 1 && groupTitle == null)
+            if (tab == TAB_FAVORITES && groupTitle == null)
                 favBtn.postDelayed({ renderList(animate = true) }, 200)
         }.apply { layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f)) }
         v.addView(favBtn)
@@ -1003,7 +1023,7 @@ class MusicActivity : Activity() {
                 if (store.favorites.contains(song.id)) Color.parseColor("#FF6B81")
                 else Palette.textFaint))
             Motion.pop(favBtn, 1.35f)
-            if (tab == 1 && groupTitle == null)
+            if (tab == TAB_FAVORITES && groupTitle == null)
                 favBtn.postDelayed({ renderList(animate = true) }, 200)
         }.apply { layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f)) }
         if (isCurrent) actions.addView(nowPlayingIndicator())
@@ -1231,9 +1251,9 @@ class MusicActivity : Activity() {
                 actionTitle = "مشاهده همه",
                 onAction = {
                     goToTab(when (firstKind) {
-                        HomeCards.Kind.PLAYLIST -> 5
-                        HomeCards.Kind.ALBUM -> 2
-                        HomeCards.Kind.FAVORITES -> 1
+                        HomeCards.Kind.PLAYLIST -> TAB_PLAYLISTS
+                        HomeCards.Kind.ALBUM -> TAB_ALBUMS
+                        HomeCards.Kind.FAVORITES -> TAB_FAVORITES
                     })
                 }))
             box.addView(horizontalCards(cards.mapIndexed { i, card ->
@@ -1252,7 +1272,6 @@ class MusicActivity : Activity() {
         }
         // ورودی چارت محلی
         box.addView(chartEntryCard())
-        box.addView(sectionHeader("همهٔ آهنگ‌ها"))
         return box
     }
 
@@ -1321,13 +1340,13 @@ class MusicActivity : Activity() {
     private fun openHomeCard(card: HomeCards.Card) {
         when (card.kind) {
             HomeCards.Kind.PLAYLIST -> {
-                tab = 5; groupTitle = card.title; groupSongs = card.songs
+                tab = TAB_PLAYLISTS; groupTitle = card.title; groupSongs = card.songs
             }
             HomeCards.Kind.ALBUM -> {
-                tab = 2; groupTitle = card.title; groupSongs = card.songs
+                tab = TAB_ALBUMS; groupTitle = card.title; groupSongs = card.songs
             }
             HomeCards.Kind.FAVORITES -> {
-                tab = 1; groupTitle = null
+                tab = TAB_FAVORITES; groupTitle = null
             }
         }
         renderTabs()
@@ -1748,7 +1767,7 @@ class MusicActivity : Activity() {
                 Motion.pressable(this, 0.98f)
                 setOnClickListener {
                     closeArtistPage()
-                    tab = 2; groupTitle = latest.title; groupSongs = latest.songs
+                    tab = TAB_ALBUMS; groupTitle = latest.title; groupSongs = latest.songs
                     renderTabs()
                     renderList(animate = true,
                         fromXDp = if (L10n.isEn) 36f else -36f)
@@ -1963,13 +1982,13 @@ class MusicActivity : Activity() {
                 .apply { topMargin = dp(12f) }
         }
         nav.addView(chartNavCell(R.drawable.ic_home, "خانه", active = true) {
-            closeChartPage(); goToTab(0)
+            closeChartPage(); goToTab(TAB_HOME)
         })
         nav.addView(chartNavCell(R.drawable.ic_album, "کتابخانه", active = false) {
-            closeChartPage(); goToTab(2)
+            closeChartPage(); goToTab(TAB_SONGS)
         })
         nav.addView(chartNavCell(R.drawable.ic_search, "جست‌وجو", active = false) {
-            closeChartPage(); goToTab(0); openSearch()
+            closeChartPage(); goToTab(TAB_SONGS); openSearch()
         })
         col.addView(nav)
     }
@@ -2381,7 +2400,7 @@ class MusicActivity : Activity() {
         sheetRow(content, R.drawable.ic_playlist, "افزودن به پلی‌لیست") {
             dialog.dismiss(); addToPlaylistSheet(song)
         }
-        if (groupTitle != null && tab == 5) {
+        if (groupTitle != null && tab == TAB_PLAYLISTS) {
             sheetRow(content, R.drawable.ic_trash, "حذف از این پلی‌لیست") {
                 dialog.dismiss()
                 store.playlists.firstOrNull { it.name == groupTitle }?.let { p ->

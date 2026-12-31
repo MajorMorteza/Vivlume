@@ -197,6 +197,8 @@ object L10n {
         "رزولوشن داخلی" to "Internal resolution",
         "بافر" to "Buffer",
         "تقریبی" to "approx.",
+        "با روشن‌کردن حالت پیشرفته، گزینهٔ «نمایش اطلاعات فنی» در منوی تنظیمات پخش پلیر ظاهر می‌شود و فریم‌ریت، بیت‌ریت، دیکدر و آمار فریم‌سازی روی ویدیو نمایش داده می‌شود. خاموش‌کردنش گزینه و پوشش را همان لحظه پنهان می‌کند." to "Turning on Advanced mode shows the “Show technical info” option in the player's playback settings menu, with frame rate, bitrate, decoder and frame-interpolation stats over the video. Turning it off hides the option and the overlay immediately.",
+        "روشن" to "On",
         "دربارهٔ برنامه" to "About",
         "توضیح برنامه، نسخه و مجوزها" to "About the app, version and licenses",
         "نسخه و مجوزها" to "Version and licenses",

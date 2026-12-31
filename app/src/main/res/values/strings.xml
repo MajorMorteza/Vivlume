@@ -685,4 +685,6 @@
     <string name="str_a08d2bd8649e" formatted="false">"تکرار یک آهنگ (بی‌نهایت) روشن شد"</string>
     <string name="str_d77cb8371400" formatted="false">"تکرار یک آهنگ (بی‌نهایت) روشن است؛ همین آهنگ تکرار می‌شود."</string>
     <string name="str_1dda5e2f9123" formatted="false">"آهنگ دیگری در صف نیست."</string>
+    <string name="str_69510d19666" formatted="false">"با روشن‌کردن حالت پیشرفته، گزینهٔ «نمایش اطلاعات فنی» در منوی تنظیمات پخش پلیر ظاهر می‌شود و فریم‌ریت، بیت‌ریت، دیکدر و آمار فریم‌سازی روی ویدیو نمایش داده می‌شود. خاموش‌کردنش گزینه و پوشش را همان لحظه پنهان می‌کند."</string>
+    <string name="str_be9fd3bd1ba" formatted="false">"روشن"</string>
 </resources>

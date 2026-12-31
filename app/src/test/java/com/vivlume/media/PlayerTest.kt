@@ -1931,6 +1931,47 @@ class PlayerTest {
         }
     }
 
+    @Test fun debugUiFollowsAppLanguage() {
+        // 0.0.29: بخش Debug/حالت پیشرفته/اطلاعات فنی از زبان برنامه
+        // پیروی می‌کند؛ در انگلیسی هیچ رشتهٔ فارسی در UI نمی‌ماند
+        // (متن داخلی لاگ عمداً فارسی است و جزو UI نیست)
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.EN
+            val persian = Regex("[\u0600-\u06FF]")
+            val debugStrings = listOf(
+                "لاگ و عیب‌یابی", "مشاهدهٔ لاگ و ارسال به سازنده",
+                "مشاهدهٔ لاگ", "ارسال لاگ به سازنده", "فایل لاگ در تلگرام",
+                "حالت پیشرفته", "نمایش اطلاعات فنی", "روشن", "خاموش",
+                "با روشن‌کردن حالت پیشرفته، گزینهٔ «نمایش اطلاعات فنی» در منوی تنظیمات پخش پلیر ظاهر می‌شود و فریم‌ریت، بیت‌ریت، دیکدر و آمار فریم‌سازی روی ویدیو نمایش داده می‌شود. خاموش‌کردنش گزینه و پوشش را همان لحظه پنهان می‌کند.",
+                "ارسال خودکار لاگ", "ارسال آنلاین لاگ", "همین حالا",
+                "لاگ برنامه", "کپی همهٔ لاگ", "اشتراک‌گذاری", "پاک‌کردن",
+                "خانه")
+            for (fa in debugStrings) {
+                val en = L10n.t(fa)
+                assertFalse("debug string stays Persian in EN: $fa",
+                    persian.containsMatchIn(en))
+            }
+            val lines = TechInfo.lines(TechInfo.Snapshot(
+                sourceFps = 24f, inputFps = 24f, outputFps = 36f,
+                interpFps = 12f, videoW = 1280, videoH = 534,
+                videoCodec = "avc1", videoBitrate = 2_500_000,
+                videoBitrateApprox = true, audioBitrate = 128_000,
+                decoderSoftware = false, droppedFrames = 3,
+                interpActive = true, flowMs = 18.0, drawMs = 15.0,
+                maskMs = 1.5, fillMs = 2.0, censusTier = 3,
+                internalW = 1280, internalH = 534, bufferSec = 12.5f))
+            assertFalse("tech overlay stays Persian in EN",
+                lines.any { persian.containsMatchIn(it) })
+            L10n.lang = L10n.FA
+            assertEquals("حالت پیشرفته", L10n.t("حالت پیشرفته"))
+            assertTrue(TechInfo.lines(TechInfo.Snapshot(sourceFps = 24f))
+                .any { it.startsWith("فریم منبع") })
+        } finally {
+            L10n.lang = before
+        }
+    }
+
     @Test fun upscaleTargetSize() {
         // 720p سینمایی روی صفحهٔ 2262×1080: ضریب ۱٫۷۷
         assertEquals(2262 to 950, UpscaleSize.target(1280, 538, 1080, 2262))
