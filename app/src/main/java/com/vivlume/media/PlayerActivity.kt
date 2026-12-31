@@ -167,6 +167,7 @@ class PlayerActivity : Activity() {
         if (videoUri == null) { finish(); return }
         buildUi()
         initPlayer()
+        updateTechOverlay()
         applyImmersive()
         handler.post(ticker)
         scheduleHideControls()
@@ -375,6 +376,29 @@ class PlayerActivity : Activity() {
         // وقتی دکمه‌های ناوبری موقتاً ظاهر می‌شوند، نوار کنترل رویشان نیفتد (۱٫۹٫۱)
         bottomScrim.applyNavBarBottomMargin(dp(12f))
 
+        // پوشش اطلاعات فنی (0.0.25، فقط حالت پیشرفته): جعبهٔ نیمه‌شفاف
+        // گوشهٔ بالا، زیر نوار عنوان؛ لمس را نمی‌گیرد تا حرکات پلیر
+        // از رویش رد شوند. متن سفید روی مشکی نیمه‌شفاف کنتراست بالا دارد
+        techOverlay = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setLineSpacing(0f, 1.3f)
+            background = roundedBg(Color.parseColor("#B3000000"), 10f, this@PlayerActivity)
+            setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
+            isClickable = false
+            isFocusable = false
+            visibility = View.GONE
+            elevation = dp(9f).toFloat()
+        }
+        frame.addView(techOverlay, FrameLayout.LayoutParams(-2, -2,
+            Gravity.TOP or Gravity.END).apply {
+            setMargins(dp(12f), dp(84f), dp(12f), 0)
+        })
+        techOverlay.applyStatusBarTopMargin(dp(84f))
+
         unlockBtn = iconButton(R.drawable.ic_lock_open, 48f, 26f, Palette.mustardBright) { setLocked(false) }.apply {
             visibility = View.GONE
         }
@@ -557,6 +581,49 @@ class PlayerActivity : Activity() {
         storedVideoHdr = false
         storedFrameRate = 0f
         interpAudioCompMs = 0
+        // اطلاعات فنی پلیر تازه از صفر (0.0.25)
+        techVideoCodec = ""; techVideoBitrate = -1; techAudioBitrate = -1
+        techBitrateEstimator.reset()
+        techDecoderName = ""; techDroppedFrames = 0L
+        p.addAnalyticsListener(object :
+            androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onDroppedVideoFrames(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                droppedFrames: Int, elapsedMs: Long
+            ) {
+                techDroppedFrames += droppedFrames
+            }
+            override fun onLoadCompleted(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
+            ) {
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
+                    techBitrateEstimator.onLoad(
+                        loadEventInfo.bytesLoaded, p.bufferedPosition)
+                }
+            }
+            override fun onLoadCanceled(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
+            ) {
+                // بارگذاری پیش‌رونده وقتی بافر پر شود لغو می‌شود و
+                // بایت‌های خوانده‌شده‌اش همان نمونهٔ اصلی استریم است
+                if (mediaLoadData.dataType == C.DATA_TYPE_MEDIA) {
+                    techBitrateEstimator.onLoad(
+                        loadEventInfo.bytesLoaded, p.bufferedPosition)
+                }
+            }
+            override fun onVideoDecoderInitialized(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                decoderName: String, initializedTimestampMs: Long,
+                initializationDurationMs: Long
+            ) {
+                techDecoderName = decoderName
+                AppLog.i("Decoder", "دیکدر ویدیو آماده شد: $decoderName")
+            }
+        })
         // سطح TextureView باید قبل از اتصال پلیر تازه از فریم‌ساز آزاد شود
         detachInterpolationOutput("پلیر تازه")
         playerView.player = p
@@ -647,11 +714,17 @@ class PlayerActivity : Activity() {
                             }
                             if (group.type == C.TRACK_TYPE_VIDEO) {
                                 if (f.frameRate > 0f) storedFrameRate = f.frameRate
+                                // اطلاعات فنی (0.0.25): کدک و بیت‌ریت واقعی ترک
+                                techVideoCodec = f.codecs ?: f.sampleMimeType ?: ""
+                                techVideoBitrate = TechInfo.trackBitrate(f.bitrate, f.averageBitrate, f.peakBitrate)
                                 val hdr = ColorInfo.isTransferHdr(f.colorInfo)
                                 if (hdr != storedVideoHdr) {
                                     storedVideoHdr = hdr
                                     updateInterpolationRouting("HDR=$hdr")
                                 }
+                            }
+                            if (group.type == C.TRACK_TYPE_AUDIO) {
+                                techAudioBitrate = TechInfo.trackBitrate(f.bitrate, f.averageBitrate, f.peakBitrate)
                             }
                             AppLog.i("Decoder", "ترک انتخاب‌شده نوع=${group.type} " +
                                 "mime=${f.sampleMimeType} کدک=${f.codecs} " +
@@ -659,6 +732,12 @@ class PlayerActivity : Activity() {
                         }
                     }
                 }
+            }
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                techBitrateEstimator.onDiscontinuity()
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 AppLog.i("Player", "playWhenReady عوض شد: $playWhenReady علت=$reason " +
@@ -738,7 +817,8 @@ class PlayerActivity : Activity() {
             val input = interp.inputSurface ?: throw IllegalStateException("سطح ورودی ندارد")
             // ExoPlayer شنوندهٔ TextureView را برمی‌دارد و به سطح ما وصل می‌شود؛
             // از راه SurfaceHolder تا اندازهٔ سطح را بداند (رفع 7001 «width -1»)
-            val (hw, hh) = FrameInterpolation.storageSize(storedVideoW, storedVideoH)
+            val (hw, hh) = FrameInterpolation.storageSize(
+                storedVideoW, storedVideoH)
             val holder = InterpSurfaceHolder(input, hw, hh)
             interpHolder = holder
             p.setVideoSurfaceHolder(holder)
@@ -1374,6 +1454,17 @@ class PlayerActivity : Activity() {
             content.addView(playerSheetRow(iconRes, title, value) { dialog.dismiss(); action() })
         }
         val back: () -> Unit = { settingsSheet() }
+        // اطلاعات فنی فقط با حالت پیشرفته در منو ظاهر می‌شود و ردیف
+        // اول است (0.0.26): وقتی آخر بود، با فونت بزرگ زیر سقف ۷۲٪
+        // شیت می‌افتاد و بدون نشانهٔ اسکرول پیدا نمی‌شد.
+        if (TechInfo.menuOptionVisible(prefs.advancedMode)) {
+            row(R.drawable.ic_info, "نمایش اطلاعات فنی",
+                if (prefs.techInfoOverlay) "روشن" else "خاموش") {
+                prefs.techInfoOverlay = !prefs.techInfoOverlay
+                AppLog.i("TechInfo", "نمایش اطلاعات فنی ${if (prefs.techInfoOverlay) "روشن" else "خاموش"} شد")
+                updateTechOverlay()
+            }
+        }
         row(R.drawable.ic_speed, "سرعت پخش", "${prefs.speed}×") { speedSheet(back) }
         row(R.drawable.ic_aspect, "نسبت تصویر", aspectNames.getOrElse(prefs.resizeMode) { "" }) { aspectSheet(back) }
         row(R.drawable.ic_subtitles, "زیرنویس و شخصی‌سازی",
@@ -1389,6 +1480,60 @@ class PlayerActivity : Activity() {
         }) { abRepeat() }
         row(R.drawable.ic_lock, "قفل صفحه", "") { setLocked(true) }
         dialog = playerBottomSheet("تنظیمات پخش", content, null, { onSheetOpened("تنظیمات پخش") }, { onSheetClosed("تنظیمات پخش") })
+    }
+
+    /**
+     * هماهنگ‌کردن پوشش اطلاعات فنی با تنظیمات (0.0.25): خاموش‌کردن
+     * حالت پیشرفته پوشش را همان لحظه پنهان می‌کند، حتی اگر سوییچ
+     * خودش روشن مانده باشد.
+     */
+    private fun updateTechOverlay() {
+        if (!::techOverlay.isInitialized) return
+        val show = TechInfo.overlayVisible(prefs.advancedMode, prefs.techInfoOverlay)
+        handler.removeCallbacks(techTicker)
+        techOverlay.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            refreshTechOverlay()
+            handler.postDelayed(techTicker, 500)
+        }
+    }
+
+    /** تازه‌کردن متن پوشش از وضعیت واقعی پلیر و فریم‌ساز (0.0.25) */
+    private fun refreshTechOverlay() {
+        if (!::techOverlay.isInitialized) return
+        val p = player
+        val interp = if (interpRouted) interpolator?.statsSnapshot() else null
+        val bufferSec = if (isStream() && p != null && p.duration > 0)
+            ((p.bufferedPosition - p.currentPosition).coerceAtLeast(0) / 1000f)
+        else -1f
+        val bitrates = TechInfo.resolveBitrates(
+            techVideoBitrate, techAudioBitrate, techBitrateEstimator.estimate)
+        techOverlay.text = TechInfo.lines(TechInfo.Snapshot(
+            sourceFps = storedFrameRate,
+            inputFps = interp?.inputFps ?: -1f,
+            outputFps = interp?.outputFps ?: -1f,
+            interpFps = interp?.interpFps ?: -1f,
+            videoW = storedVideoW, videoH = storedVideoH,
+            videoCodec = techVideoCodec,
+            videoBitrate = bitrates[0],
+            audioBitrate = bitrates[2],
+            videoBitrateApprox = bitrates[1] == 1,
+            audioBitrateApprox = bitrates[3] == 1,
+            decoderSoftware = decoderSoftware,
+            decoderName = techDecoderName,
+            droppedFrames = techDroppedFrames,
+            interpActive = interp != null,
+            flowMs = interp?.flowMs ?: -1.0,
+            drawMs = interp?.drawMs ?: -1.0,
+            maskMs = interp?.maskMs ?: -1.0,
+            fillMs = interp?.fillMs ?: -1.0,
+            censusTier = if (interp?.doubleRate == true)
+                interp.censusTier else -1,
+            internalW = interp?.internalW ?: 0,
+            internalH = interp?.internalH ?: 0,
+            internalCapped = interp?.capped ?: false,
+            bufferSec = bufferSec
+        )).joinToString("\n")
     }
 
     /**
@@ -1462,6 +1607,26 @@ class PlayerActivity : Activity() {
     private var storedRotation = 0
     private var storedPar = 1f
     private var storedSizeSource = ""
+    // اطلاعات فنی (0.0.25، حالت پیشرفته): از ترک انتخاب‌شده و
+    // AnalyticsListener پر می‌شود؛ ناموجود «—» نشان داده می‌شود
+    private lateinit var techOverlay: TextView
+    private var techVideoCodec = ""
+    private var techVideoBitrate = -1
+    private var techAudioBitrate = -1
+    // برآورد بیت‌ریت کلی از بایت‌های بارگذاری‌شده (0.0.27): برای
+    // استریم MKV بیت‌ریت ترک ‎-1‎ است و این مسیر عدد تقریبی می‌دهد
+    private val techBitrateEstimator = OverallBitrateEstimator()
+    private var techDecoderName = ""
+    private var techDroppedFrames = 0L
+    private val techTicker = object : Runnable {
+        override fun run() {
+            if (::techOverlay.isInitialized &&
+                techOverlay.visibility == View.VISIBLE) {
+                refreshTechOverlay()
+                handler.postDelayed(this, 500)
+            }
+        }
+    }
 
     /**
      * اعمال نسبت تصویر روی سطح ویدیو (نسخهٔ ۱٫۵٫۱).
@@ -2295,6 +2460,8 @@ class PlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // بازگشت از تنظیمات: حالت پیشرفته ممکن است عوض شده باشد (0.0.25)
+        if (::prefs.isInitialized) updateTechOverlay()
         // بازگشت از پس‌زمینه/انتخاب‌گر فایل (۱٫۹٫۲): onPause پخش را
         // متوقف می‌کرد ولی onResume ادامه نمی‌داد و ویدیو در مکث
         // می‌ماند. اگر قبل از رفتن قصد پخش بوده، حالا ادامه می‌یابد.

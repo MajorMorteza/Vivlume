@@ -7,8 +7,24 @@ import org.json.JSONObject
 
 data class RecentItem(val uri: String, val title: String, val lastPlayed: Long)
 
+/** مهاجرت تنظیمات قدیمی (منطق خالص، قابل تست واحد) */
+object LegacyPrefsMigration {
+    /** حالت کیفیت در 0.0.27 حذف شد؛ مقدار ذخیره‌شده هرچه باشد روان است */
+    fun interpQualityAfterUpgrade(stored: Boolean): Boolean = false
+}
+
 class Prefs(ctx: Context) {
     private val sp: SharedPreferences = ctx.getSharedPreferences("player_prefs", Context.MODE_PRIVATE)
+
+    init {
+        // 0.0.27: گزینهٔ Quality حذف شد (مرتضی: اضافه است)؛ اگر روی
+        // کیفیت ذخیره شده بود خودکار به رفتار روان برمی‌گردد
+        if (sp.contains("interp_quality") &&
+            !LegacyPrefsMigration.interpQualityAfterUpgrade(
+                sp.getBoolean("interp_quality", false))) {
+            sp.edit().remove("interp_quality").apply()
+        }
+    }
 
     var speed: Float get() = sp.getFloat("speed", 1f); set(v) = sp.edit().putFloat("speed", v).apply()
     var resizeMode: Int get() = sp.getInt("resize", 0); set(v) = sp.edit().putInt("resize", v).apply()
@@ -84,6 +100,12 @@ class Prefs(ctx: Context) {
     var logUploadEnabled: Boolean get() = sp.getBoolean("log_upload_enabled", false); set(v) = sp.edit().putBoolean("log_upload_enabled", v).apply()
     /** توضیح اولین ارسال آنلاین لاگ دیده و تأیید شده است (۱٫۱۳٫۱) */
     var logUploadExplained: Boolean get() = sp.getBoolean("log_upload_explained", false); set(v) = sp.edit().putBoolean("log_upload_explained", v).apply()
+    // حالت پیشرفته (0.0.25، درخواست مرتضی): سوییچ در «لاگ و عیب‌یابی»؛
+    // روشن بودنش گزینهٔ «نمایش اطلاعات فنی» را در منوی پلیر ظاهر می‌کند.
+    // پیش‌فرض خاموش و خاموش بودنش هیچ چیز تازه‌ای در پلیر نشان نمی‌دهد
+    var advancedMode: Boolean get() = sp.getBoolean("advanced_mode", false); set(v) = sp.edit().putBoolean("advanced_mode", v).apply()
+    /** پوشش اطلاعات فنی روی ویدیو؛ فقط وقتی حالت پیشرفته روشن است اثر دارد */
+    var techInfoOverlay: Boolean get() = sp.getBoolean("tech_info_overlay", false); set(v) = sp.edit().putBoolean("tech_info_overlay", v).apply()
 
     // نسخهٔ ۱٫۶ — زبان، راه‌اندازی اولین ورود و نمایش کتابخانه
     /** زبان رابط: "" = هنوز انتخاب نشده، "fa" یا "en" (ببینید L10n) */

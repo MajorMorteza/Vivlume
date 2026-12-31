@@ -637,4 +637,19 @@
     <string name="str_fbf324ea334a" formatted="false">"AI upscaling"</string>
     <string name="str_15051fb92495" formatted="false">"Not available: FSR 4 runs only on AMD desktop graphics cards and has no Android version"</string>
     <string name="str_8bbf96047c" formatted="false">"GitHub repository"</string>
+    <string name="str_1bbf9138262" formatted="false">"Advanced mode"</string>
+    <string name="str_3c76d2ed182" formatted="false">"Show technical info"</string>
+    <string name="str_9c667ff8f87" formatted="false">"Source fps"</string>
+    <string name="str_efeebb7d20f" formatted="false">"Interp input"</string>
+    <string name="str_00b61106f28" formatted="false">"Output"</string>
+    <string name="str_e48a3c7a979" formatted="false">"Interpolated"</string>
+    <string name="str_9221333f27d" formatted="false">"Video bitrate"</string>
+    <string name="str_d481da64de1" formatted="false">"Audio bitrate"</string>
+    <string name="str_0034374e3eb" formatted="false">"Decoder"</string>
+    <string name="str_76c9e55705a" formatted="false">"Dropped frames"</string>
+    <string name="str_47ea0715bd8" formatted="false">"GPU motion/draw"</string>
+    <string name="str_8de448c8fa2" formatted="false">"GPU mask/fill"</string>
+    <string name="str_ed95e1b2ff6" formatted="false">"Internal resolution"</string>
+    <string name="str_90ae73900ff" formatted="false">"Buffer"</string>
+    <string name="str_a99b17a7e27" formatted="false">"approx."</string>
 </resources>

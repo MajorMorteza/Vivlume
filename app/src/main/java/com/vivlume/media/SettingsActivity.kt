@@ -1073,6 +1073,15 @@ class SettingsActivity : Activity() {
             "فایل لاگ در تلگرام") {
             sendLogToDeveloper(this)
         })
+        // حالت پیشرفته (0.0.25): گزینهٔ اطلاعات فنی را در پلیر ظاهر می‌کند
+        sectionTitle(content, "حالت پیشرفته")
+        toggleRow(content, R.drawable.ic_bug, "حالت پیشرفته",
+            { prefs.advancedMode }) { checked ->
+            prefs.advancedMode = checked
+            AppLog.i("Settings", "حالت پیشرفته ${if (checked) "روشن" else "خاموش"} شد")
+            render()
+        }
+        note(content, "با روشن‌کردن حالت پیشرفته، گزینهٔ «نمایش اطلاعات فنی» در منوی تنظیمات پخش پلیر ظاهر می‌شود و فریم‌ریت، بیت‌ریت، دیکدر و آمار فریم‌سازی روی ویدیو نمایش داده می‌شود. خاموش‌کردنش گزینه و پوشش را همان لحظه پنهان می‌کند.")
         // ارسال لاگ از رلهٔ پیش‌فرض کلودفلر (۱٫۱۳٫۱، پیش‌فرض خاموش)
         sectionTitle(content, "ارسال خودکار لاگ")
         toggleRow(content, R.drawable.ic_send, "ارسال خودکار لاگ",

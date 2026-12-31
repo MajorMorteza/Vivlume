@@ -78,7 +78,13 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
         override fun onMeasure(w: Int, h: Int) {
             super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxSheetH, MeasureSpec.AT_MOST))
         }
-    }.apply { isVerticalScrollBarEnabled = false }
+    }.apply {
+        // نشانهٔ اسکرول (0.0.26): اسکرول‌بار و لبهٔ محو عمودی تا معلوم
+        // باشد زیر سقف ۷۲٪ شیت ردیف دیگری هم هست.
+        isVerticalScrollBarEnabled = true
+        isVerticalFadingEdgeEnabled = true
+        setFadingEdgeLength(dp(24f))
+    }
     scroll.addView(content)
     container.addView(scroll, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
     dialog.setContentView(container)

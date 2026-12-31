@@ -637,4 +637,19 @@
     <string name="str_fbf324ea334a" formatted="false">"بزرگ‌نمایی هوش مصنوعی"</string>
     <string name="str_15051fb92495" formatted="false">"در دسترس نیست: FSR 4 فقط روی کارت‌های گرافیک دسکتاپ AMD است و نسخهٔ اندرویدی ندارد"</string>
     <string name="str_8bbf96047c" formatted="false">"مخزن گیت‌هاب"</string>
+    <string name="str_1bbf9138262" formatted="false">"حالت پیشرفته"</string>
+    <string name="str_3c76d2ed182" formatted="false">"نمایش اطلاعات فنی"</string>
+    <string name="str_9c667ff8f87" formatted="false">"فریم منبع"</string>
+    <string name="str_efeebb7d20f" formatted="false">"ورودی فریم‌ساز"</string>
+    <string name="str_00b61106f28" formatted="false">"خروجی"</string>
+    <string name="str_e48a3c7a979" formatted="false">"فریم میانی"</string>
+    <string name="str_9221333f27d" formatted="false">"بیت‌ریت ویدیو"</string>
+    <string name="str_d481da64de1" formatted="false">"بیت‌ریت صدا"</string>
+    <string name="str_0034374e3eb" formatted="false">"دیکدر"</string>
+    <string name="str_76c9e55705a" formatted="false">"فریم افتاده"</string>
+    <string name="str_47ea0715bd8" formatted="false">"GPU حرکت/رسم"</string>
+    <string name="str_8de448c8fa2" formatted="false">"GPU ماسک/پرکردن"</string>
+    <string name="str_ed95e1b2ff6" formatted="false">"رزولوشن داخلی"</string>
+    <string name="str_90ae73900ff" formatted="false">"بافر"</string>
+    <string name="str_a99b17a7e27" formatted="false">"تقریبی"</string>
 </resources>

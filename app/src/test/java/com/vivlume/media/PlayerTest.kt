@@ -1623,9 +1623,19 @@ class PlayerTest {
         assertEquals(33, FrameInterpolation.presentationDelayMs(30f))
         assertEquals(42, FrameInterpolation.presentationDelayMs(-1f))
         assertEquals(17, FrameInterpolation.presentationDelayMs(60f))
-        assertEquals(1920 to 1080, FrameInterpolation.storageSize(1920, 1080))
+        // سقف داخلی 720p (0.0.25): 1080p داخل فریم‌ساز 1280×720 می‌شود
+        // و 1920×800 استریم مرتضی زیر بودجهٔ پیکسلی می‌آید؛ 720p دست نمی‌خورد
+        assertEquals(1280 to 720, FrameInterpolation.storageSize(1920, 1080))
+        assertEquals(1280 to 534, FrameInterpolation.storageSize(1280, 534))
+        val (sw, sh) = FrameInterpolation.storageSize(1920, 800)
+        assertTrue(sw.toLong() * sh <= FrameInterpolation.MAX_INTERNAL_PIXELS)
+        assertTrue(FrameInterpolation.isCapped(1920, 800))
+        assertTrue(FrameInterpolation.isCapped(1920, 1080))
+        assertFalse(FrameInterpolation.isCapped(1280, 720))
+        assertFalse(FrameInterpolation.isCapped(1280, 534))
+        assertFalse(FrameInterpolation.isCapped(0, 0))
         val (w, h) = FrameInterpolation.storageSize(3840, 2160)
-        assertTrue(w.toLong() * h <= FrameInterpolation.MAX_PIXELS && w % 2 == 0 && h % 2 == 0)
+        assertTrue(w.toLong() * h <= FrameInterpolation.MAX_INTERNAL_PIXELS && w % 2 == 0 && h % 2 == 0)
     }
 
     @Test fun framePacerInterpolatesBetweenFrames() {
@@ -1667,6 +1677,258 @@ class PlayerTest {
         val m = listOf(1 to 60f, 2 to 90f, 3 to 120f, 4 to 96f)
         assertEquals(4 to 96f, InterpDisplayModes.pick(m, 48f))
         assertEquals(1 to 60f, InterpDisplayModes.pick(m, 59.94f))
+    }
+
+    @Test fun sceneCutDetectorCutsOnlyOnRealCut() {
+        val d = SceneCutDetector()
+        // پخش عادی: خطای کم، برش نیست و خط مبنا ساخته می‌شود
+        repeat(10) { assertFalse(d.evaluate(0.02f, 0.05f, 0.005f)) }
+        // برش واقعی: خطای بزرگ، بیشتر بلوک‌ها بد و روشنایی جابه‌جا شده
+        assertTrue(d.evaluate(0.22f, 0.85f, 0.18f))
+        // بعد از برش تاریخچه ریست است؛ جفت عادی بعدی برش نیست
+        assertFalse(d.evaluate(0.02f, 0.05f, 0.005f))
+        // پن سریع: خطا بالا ولی روشنایی میانگین تقریباً ثابت و بلوک بد نه
+        // آن‌قدر زیاد؛ نباید برش اعلام شود
+        val pan = SceneCutDetector()
+        repeat(10) { assertFalse(pan.evaluate(0.03f, 0.10f, 0.004f)) }
+        assertFalse(pan.evaluate(0.09f, 0.60f, 0.006f))
+        // حرکت تند پیوسته: میانهٔ جاری بالا می‌رود و آستانه نسبی می‌ماند
+        val sport = SceneCutDetector()
+        repeat(12) { assertFalse(sport.evaluate(0.08f, 0.45f, 0.01f)) }
+        assertFalse(sport.evaluate(0.10f, 0.55f, 0.03f))
+        // ورودی نامعتبر برش نیست
+        assertFalse(d.evaluate(Float.NaN, 0.9f, 0.5f))
+    }
+
+    @Test fun interpBlendWeightsAndMask() {
+        // خنثی: همان ترکیب متقارن قبلی
+        val (wa0, wb0) = InterpBlend.frameWeights(0.5f, 0f)
+        assertEquals(0.5f, wa0, 0.001f); assertEquals(0.5f, wb0, 0.001f)
+        // پس‌زمینه فقط در B دیده می‌شود: تقریباً همهٔ وزن با B است
+        val (wa1, wb1) = InterpBlend.frameWeights(0.5f, 1f)
+        assertTrue(wb1 > 0.9f && wa1 < 0.1f)
+        // پنهان‌شدن: تقریباً همهٔ وزن با A است
+        val (wa2, wb2) = InterpBlend.frameWeights(0.5f, -1f)
+        assertTrue(wa2 > 0.9f && wb2 < 0.1f)
+        // جمع وزن‌ها همیشه یک است
+        for (alpha in listOf(0.1f, 0.3f, 0.5f, 0.8f)) {
+            for (vis in listOf(-1f, -0.4f, 0f, 0.4f, 1f)) {
+                val (wa, wb) = InterpBlend.frameWeights(alpha, vis)
+                assertEquals(1f, wa + wb, 0.001f)
+            }
+        }
+        // واگرایی بدون خطای تطبیق (زوم واقعی) دیده‌شدن را منحرف نمی‌کند
+        assertEquals(0f, InterpBlend.visibilityFromDivergence(3f, 0.01f), 0.001f)
+        // گسترش با خطای بالا یعنی اعتماد به B؛ فشردگی یعنی اعتماد به A
+        assertTrue(InterpBlend.visibilityFromDivergence(3f, 0.20f) > 0.9f)
+        assertTrue(InterpBlend.visibilityFromDivergence(-3f, 0.20f) < -0.9f)
+        // اعتماد ماسک: خطای کم اعتماد کامل، خطای زیاد اعتماد نزدیک صفر
+        assertEquals(1f, InterpBlend.confidenceFromResidual(0.01f), 0.001f)
+        assertTrue(InterpBlend.confidenceFromResidual(0.30f) < 0.01f)
+        // ماسک بد اعتماد رسم را به‌شدت کم می‌کند، ماسک خوب دست نمی‌زند
+        assertTrue(InterpBlend.drawConfidence(1f, 0f) < 0.2f)
+        assertEquals(1f, InterpBlend.drawConfidence(1f, 1f), 0.001f)
+        // ترکیب نرم: نامزد دوم نزدیک سهم می‌گیرد، دور تقریباً هیچ
+        assertEquals(0.30f, InterpBlend.softSecondShare(0.05f, 0.05f), 0.001f)
+        assertTrue(InterpBlend.softSecondShare(0.05f, 0.30f) < 0.02f)
+    }
+
+    @Test fun brightUniformHaloRisk() {
+        // آسمان روشن یکدست کنار مرز حرکت: ریسک بالا، حتی با خطای تطبیق کم
+        val sky = InterpBlend.brightUniformRisk(0.92f, 0.01f, 8f)
+        assertTrue(sky > 0.9f)
+        assertTrue(InterpBlend.confidenceWithTexture(0.01f, sky) < 0.3f)
+        // آسمان ثابت بدون جسم متحرک: گرادیان حرکت نیست، ریسک صفر و
+        // اعتماد کامل می‌ماند تا روانی از بین نرود
+        assertEquals(0f, InterpBlend.brightUniformRisk(0.92f, 0.01f, 0f), 0.001f)
+        assertEquals(1f, InterpBlend.confidenceWithTexture(0.01f, 0f), 0.001f)
+        // پس‌زمینهٔ روشن ولی پر بافت (دیوار آجری سفید): ریسک پایین است
+        assertTrue(InterpBlend.brightUniformRisk(0.92f, 0.25f, 8f) < 0.05f)
+        // پس‌زمینهٔ تیرهٔ یکدست کنار مرز: این اصلاح مخصوص روشن است
+        assertTrue(InterpBlend.brightUniformRisk(0.25f, 0.01f, 8f) < 0.05f)
+        // ورودی نامعتبر ریسک نمی‌سازد
+        assertEquals(0f, InterpBlend.brightUniformRisk(Float.NaN, 0.01f, 8f), 0.001f)
+        // دیده‌شدن در ریسک روشن حتی با خطای کم از دروازه رد می‌شود
+        assertTrue(InterpBlend.visibilityFromDivergence(3f, 0.01f, sky) > 0.8f)
+        assertTrue(InterpBlend.visibilityFromDivergence(-3f, 0.01f, sky) < -0.8f)
+        // ترکیب نامتقارن در ریسک روشن قوی‌تر فریم اشتباه را حذف می‌کند
+        val (waSky, wbSky) = InterpBlend.frameWeights(0.5f, 1f, sky)
+        val (waPlain, wbPlain) = InterpBlend.frameWeights(0.5f, 1f, 0f)
+        assertTrue(wbSky > wbPlain && waSky < waPlain)
+        assertEquals(1f, waSky + wbSky, 0.001f)
+        // اعتماد رسم با ریسک روشن کمتر می‌شود، بدون ریسک دست نمی‌خورد
+        assertTrue(InterpBlend.drawConfidence(1f, 1f, sky) < 0.6f)
+        assertEquals(1f, InterpBlend.drawConfidence(1f, 1f, 0f), 0.001f)
+    }
+
+    @Test fun backgroundFillAndBilateral() {
+        // تکسل مطمئن بذر پر کردن است؛ کم‌اعتماد یا پرریسک بذر نیست
+        assertTrue(InterpBlend.backgroundSeedWeight(0.95f, 0f) > 0.9f)
+        assertTrue(InterpBlend.backgroundSeedWeight(0.10f, 0f) < 0.05f)
+        assertTrue(InterpBlend.backgroundSeedWeight(0.95f, 1f) < 0.2f)
+        assertEquals(0f, InterpBlend.backgroundSeedWeight(Float.NaN, 0f), 0.001f)
+        // جای مطمئن: نمونه‌برداری تک‌فریمی وارد نمی‌شود، روانی حفظ می‌شود
+        assertTrue(InterpBlend.backgroundFillStrength(0.95f, 0f, 1f, 1f) < 0.05f)
+        // نوار بد با جهت دیده‌شدن معلوم و پر شدن مطمئن: قدرت بالا
+        assertTrue(InterpBlend.backgroundFillStrength(0.05f, 0f, 1f, 1f) > 0.8f)
+        assertTrue(InterpBlend.backgroundFillStrength(0.05f, 0f, -1f, 1f) > 0.8f)
+        // ریسک روشنایی به‌تنهایی هم نوار را فعال می‌کند
+        assertTrue(InterpBlend.backgroundFillStrength(0.95f, 1f, 1f, 1f) > 0.8f)
+        // جهت نامعلوم یا پر شدن بی‌اعتماد: قدرت صفر
+        assertEquals(0f, InterpBlend.backgroundFillStrength(0.05f, 0f, 0f, 1f), 0.001f)
+        assertEquals(0f, InterpBlend.backgroundFillStrength(0.05f, 0f, 1f, 0f), 0.001f)
+        assertEquals(0f, InterpBlend.backgroundFillStrength(Float.NaN, 0f, 1f, 1f), 0.001f)
+        // وزن دوطرفه: هم‌روشنایی و نزدیک بیشترین، آن‌طرف لبه ناچیز
+        val near = InterpBlend.bilateralWeight(0f, 0f)
+        assertTrue(near > 0.99f)
+        assertTrue(InterpBlend.bilateralWeight(0f, 0.30f) < 0.01f)
+        assertTrue(InterpBlend.bilateralWeight(2f, 0f) < near * 0.3f)
+        assertEquals(0f, InterpBlend.bilateralWeight(Float.NaN, 0f), 0.001f)
+    }
+
+    @Test fun contrastHaloRiskBothPolarities() {
+        // جسم تیره جلوی آسمان: روشنایی میانگین متوسط و بافت لبه زیاد است،
+        // ریسک روشنایی قدیمی کم می‌ماند ولی کنتراست لبه ریسک می‌سازد
+        val darkOnSky = InterpBlend.contrastRisk(0.55f, 0.45f, 8f, 0.45f)
+        assertTrue(darkOnSky > 0.9f)
+        assertTrue(InterpBlend.brightUniformRisk(0.55f, 0.45f, 8f) < 0.05f)
+        // جسم سفید جلوی پس‌زمینهٔ تیره: همان حفاظت، قطبیت برعکس
+        val whiteOnDark = InterpBlend.contrastRisk(0.45f, 0.50f, 8f, 0.50f)
+        assertTrue(whiteOnDark > 0.9f)
+        // لبهٔ پرکنتراست ثابت بدون مرز حرکت: ریسک صفر، روانی حفظ می‌شود
+        assertEquals(0f, InterpBlend.contrastRisk(0.5f, 0.5f, 0f, 0.5f), 0.001f)
+        // بافت شلوغ با کنتراست میانگین دو طرف کم: ریسک پایین
+        assertTrue(InterpBlend.contrastRisk(0.5f, 0.4f, 8f, 0.03f) < 0.05f)
+        // آسمان روشن یکدست همچنان از مسیر قدیمی ریسک می‌گیرد
+        assertTrue(InterpBlend.contrastRisk(0.92f, 0.01f, 8f, 0.02f) > 0.9f)
+        // ورودی نامعتبر ریسک نمی‌سازد
+        assertEquals(0f, InterpBlend.contrastRisk(0.5f, 0.5f, 8f, Float.NaN), 0.001f)
+        // نوار جهت‌دار با اختلاف جابه‌جایی پهن‌تر می‌شود و سقف دارد
+        assertEquals(1f, InterpBlend.directionalBandWidth(0f, 0f), 0.001f)
+        assertTrue(InterpBlend.directionalBandWidth(4f, 4f) >
+            InterpBlend.directionalBandWidth(1f, 1f))
+        assertEquals(5f, InterpBlend.directionalBandWidth(20f, 20f), 0.001f)
+        assertEquals(1f, InterpBlend.directionalBandWidth(Float.NaN, 4f), 0.001f)
+        // در نوار پرریسک با جهت نامعلوم اعتماد رسم کمتر از جهت معلوم است
+        val uncertain = InterpBlend.drawConfidence(1f, 1f, 1f, 0f)
+        val certain = InterpBlend.drawConfidence(1f, 1f, 1f, 1f)
+        assertTrue(uncertain < certain)
+        assertTrue(uncertain < 0.3f)
+    }
+
+    @Test fun qualityModeRemovedFallsBackToSmooth() {
+        // 0.0.27: گزینهٔ Quality حذف شد؛ مقدار ذخیره‌شده هرچه باشد روان
+        assertFalse(LegacyPrefsMigration.interpQualityAfterUpgrade(true))
+        assertFalse(LegacyPrefsMigration.interpQualityAfterUpgrade(false))
+        // رفتار روان ثابت است: سقف داخلی 720p همیشه اعمال می‌شود
+        assertTrue(FrameInterpolation.isCapped(1920, 800))
+        val (w, h) = FrameInterpolation.storageSize(1920, 800)
+        assertTrue(w.toLong() * h.toLong() <= FrameInterpolation.MAX_INTERNAL_PIXELS + 4096)
+        assertFalse(FrameInterpolation.isCapped(1280, 534))
+        // پوشش اطلاعات فنی دیگر حالت کیفیت نشان نمی‌دهد
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.FA
+            val lines = TechInfo.lines(TechInfo.Snapshot(
+                sourceFps = 24f, interpActive = true))
+            assertFalse(lines.any { it.contains("حالت کیفیت") })
+        } finally {
+            L10n.lang = before
+        }
+    }
+
+    @Test fun bitrateEstimateAndResolve() {
+        // بیت‌ریت واقعی ترک: بهترینِ سه مقدار؛ هر سه ناموجود یعنی -1
+        assertEquals(2_500_000, TechInfo.trackBitrate(-1, 2_500_000, -1))
+        assertEquals(3_000_000, TechInfo.trackBitrate(1_000_000, 2_500_000, 3_000_000))
+        assertEquals(-1, TechInfo.trackBitrate(-1, -1, -1))
+        // برآورد از بایت و زمان رسانهٔ بافرشده: ۱۰ ثانیه رسانه با
+        // ۳٫۱۲۵ مگابایت یعنی ۲٫۵ مگابیت بر ثانیه
+        val est = OverallBitrateEstimator()
+        assertEquals(-1, est.estimate)
+        est.onLoad(1, 0) // لنگر
+        est.onLoad(100_000, 2_000) // پنجره هنوز کوتاه است
+        assertEquals(-1, est.estimate)
+        est.onLoad(1_462_500, 5_000) // جمع ۱٫۵۶۲۵ مگابایت در ۵ ثانیه
+        assertEquals(2_500_000, est.estimate)
+        // seek لنگر را تازه می‌کند و برآورد قبلی نمی‌پرد
+        est.onDiscontinuity()
+        est.onLoad(500_000, 62_000)
+        assertEquals(2_500_000, est.estimate)
+        est.onLoad(3_125_000, 72_000)
+        assertEquals(2_500_000, est.estimate)
+        // ورودی نامعتبر نمونه نمی‌سازد
+        val bad = OverallBitrateEstimator()
+        bad.onLoad(0, 10_000); bad.onLoad(1_000_000, -1)
+        assertEquals(-1, bad.estimate)
+        // تقسیم کلی بین ویدیو و صدا
+        // هر دو نامعلوم (استریم MKV): کلی تقریبی به ویدیو، صدا نامعلوم
+        var r = TechInfo.resolveBitrates(-1, -1, 2_628_000)
+        assertEquals(2_628_000, r[0]); assertEquals(1, r[1])
+        assertEquals(-1, r[2]); assertEquals(0, r[3])
+        // صدای واقعی معلوم: سهم ویدیو از کلی کم می‌شود
+        r = TechInfo.resolveBitrates(-1, 128_000, 2_628_000)
+        assertEquals(2_500_000, r[0]); assertEquals(1, r[1])
+        assertEquals(128_000, r[2]); assertEquals(0, r[3])
+        // ویدیوی واقعی معلوم: سهم صدا تقریبی
+        r = TechInfo.resolveBitrates(2_500_000, -1, 2_628_000)
+        assertEquals(2_500_000, r[0]); assertEquals(0, r[1])
+        assertEquals(128_000, r[2]); assertEquals(1, r[3])
+        // بدون برآورد و بدون ترک: نامعلوم می‌ماند، عدد ساختگی نیست
+        r = TechInfo.resolveBitrates(-1, -1, -1)
+        assertEquals(-1, r[0]); assertEquals(-1, r[2])
+        // برچسب تقریبی فقط روی عدد برآوردی می‌آید
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.FA
+            assertTrue(TechInfo.bitrateLabel(2_500_000, true).contains("تقریبی"))
+            assertFalse(TechInfo.bitrateLabel(2_500_000, false).contains("تقریبی"))
+            assertEquals("—", TechInfo.bitrateLabel(-1, true))
+        } finally {
+            L10n.lang = before
+        }
+    }
+
+    @Test fun techInfoOverlayGatingAndFormat() {
+        // بدون حالت پیشرفته نه گزینهٔ منو هست نه پوشش، حتی با سوییچ روشن
+        assertFalse(TechInfo.menuOptionVisible(false))
+        assertTrue(TechInfo.menuOptionVisible(true))
+        assertFalse(TechInfo.overlayVisible(false, true))
+        assertFalse(TechInfo.overlayVisible(true, false))
+        assertTrue(TechInfo.overlayVisible(true, true))
+        // بیت‌ریت خوانا و ناموجود
+        assertEquals("—", TechInfo.bitrate(-1))
+        assertEquals("—", TechInfo.bitrate(0))
+        assertEquals("128 kb/s", TechInfo.bitrate(128_000))
+        assertEquals("2.50 Mb/s", TechInfo.bitrate(2_500_000))
+        // مقدار ناموجود «—» است و خط فریم‌ساز فقط وقتی فعال است می‌آید
+        val before = L10n.lang
+        try {
+            L10n.lang = L10n.FA
+            val plain = TechInfo.lines(TechInfo.Snapshot(sourceFps = 23.976f))
+            assertTrue(plain.any { it.contains("24.0") })
+            assertTrue(plain.any { it.contains("—") })
+            assertFalse(plain.any { it.contains("GPU") })
+            val full = TechInfo.lines(TechInfo.Snapshot(
+                sourceFps = 24f, inputFps = 24f, outputFps = 36f, interpFps = 12f,
+                videoW = 1920, videoH = 800, videoCodec = "avc1.640028",
+                videoBitrate = 2_500_000, audioBitrate = 128_000,
+                decoderSoftware = false, decoderName = "c2.mtk.avc.decoder",
+                droppedFrames = 3, interpActive = true,
+                flowMs = 18.0, drawMs = 15.0, maskMs = 1.5, fillMs = 2.0,
+                censusTier = 3, internalW = 1488, internalH = 620,
+                internalCapped = true, bufferSec = 12.5f))
+            assertTrue(full.any { it.contains("1920×800") })
+            assertTrue(full.any { it.contains("avc1.640028") })
+            assertTrue(full.any { it.contains("HW") })
+            assertTrue(full.any { it.contains("1488×620") && it.contains("720p cap") })
+            assertTrue(full.any { it.contains("12.5") })
+            L10n.lang = L10n.EN
+            val en = TechInfo.lines(TechInfo.Snapshot(sourceFps = 24f))
+            assertTrue(en.any { it.startsWith("Source fps") })
+        } finally {
+            L10n.lang = before
+        }
     }
 
     @Test fun upscaleTargetSize() {

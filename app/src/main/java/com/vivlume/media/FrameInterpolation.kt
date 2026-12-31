@@ -43,6 +43,20 @@ object FrameInterpolation {
     const val MAX_PIXELS = 1920L * 1088L
 
     /**
+     * سقف رزولوشن داخلی فریم‌سازی (0.0.25): بودجهٔ پیکسلی 720p. روی
+     * گوشی مرتضی استریم 1920×800 با رزولوشن کامل به ۱۰ تا ۱۲ فریم سقوط
+     * می‌کرد؛ حالا داخل فریم‌ساز حداکثر همین بودجه پردازش می‌شود و
+     * TextureView تصویر را تا قاب بزرگ می‌کند. ویدیوی 720p و پایین‌تر
+     * دست نمی‌خورد.
+     */
+    const val MAX_INTERNAL_PIXELS = 1280L * 720L
+
+    /** آیا این اندازه برای فریم‌سازی داخلی کوچک می‌شود؟ (سقف 720p، 0.0.25) */
+    fun isCapped(width: Int, height: Int): Boolean =
+        width > 0 && height > 0 &&
+            width.toLong() * height.toLong() > MAX_INTERNAL_PIXELS
+
+    /**
      * اندازهٔ نامعلوم واجد شرایط نیست (0.0.6): Media3 برای سطح بدون اندازه
      * خطای 7001 «width -1» می‌داد؛ مسیر با رسیدن اندازه دوباره بررسی می‌شود
      */
@@ -58,13 +72,16 @@ object FrameInterpolation {
         return (1000f / fps).roundToInt().coerceIn(17, 50)
     }
 
-    /** اندازهٔ ذخیرهٔ فریم داخلی؛ زوج و حداکثر MAX_PIXELS با حفظ نسبت */
+    /**
+     * اندازهٔ ذخیرهٔ فریم داخلی؛ زوج و حداکثر بودجهٔ 720p
+     * ([MAX_INTERNAL_PIXELS]) با حفظ نسبت (0.0.25)
+     */
     fun storageSize(width: Int, height: Int): Pair<Int, Int> {
         if (width <= 0 || height <= 0) return 1280 to 720
         var w = width.toDouble(); var h = height.toDouble()
         val px = w * h
-        if (px > MAX_PIXELS) {
-            val s = sqrt(MAX_PIXELS / px)
+        if (px > MAX_INTERNAL_PIXELS) {
+            val s = sqrt(MAX_INTERNAL_PIXELS / px)
             w *= s; h *= s
         }
         val ew = (w.roundToInt() / 2 * 2).coerceAtLeast(16)
@@ -169,6 +186,206 @@ class FrameClock {
 }
 
 /**
+ * آشکارساز برش صحنه (0.0.22، مرحلهٔ اول کاهش هاله): از آمار سطح درشت
+ * (میانگین خطای بهترین تطبیق، کسر بلوک‌های بد و جابه‌جایی روشنایی میانگین)
+ * تصمیم می‌گیرد؛ آستانه نسبت به میانهٔ جاری است تا پن سریع و ورزشی با
+ * برش اشتباه گرفته نشود. هنگام برش فریم میانی ساخته نمی‌شود و تاریخچه
+ * ریست می‌شود تا جفت بعدی با خط مبنای تازه سنجیده شود.
+ */
+class SceneCutDetector {
+    private val history = mutableListOf<Float>()
+
+    fun reset() { history.clear() }
+
+    fun evaluate(meanSad: Float, badFraction: Float, lumaShift: Float): Boolean {
+        if (!meanSad.isFinite() || !badFraction.isFinite() || !lumaShift.isFinite()) return false
+        val median = if (history.isEmpty()) null else history.sorted()[history.size / 2]
+        val relative = median == null || meanSad > maxOf(0.055f, median * 2.8f + 0.015f)
+        val cut = badFraction >= 0.52f && meanSad >= 0.065f && relative &&
+            (lumaShift >= 0.025f || badFraction >= 0.72f)
+        if (cut) history.clear()
+        else {
+            history.add(meanSad)
+            if (history.size > 24) history.removeAt(0)
+        }
+        return cut
+    }
+}
+
+/**
+ * وزن‌های ترکیب فریم میانی (0.0.22): همان فرمول‌های شیدر رسم، این‌جا به
+ * صورت منطق خالص تا با تست واحد سنجیده شوند. هاله بیشتر مشکل دیده‌شدن
+ * است: دور جسم متحرک پس‌زمینهٔ درست فقط در یکی از دو فریم هست، پس ترکیب
+ * متقارن با alpha ثابت رنگ سطح اشتباه را قاطی می‌کند.
+ */
+object InterpBlend {
+    private fun smoothstep(e0: Float, e1: Float, x: Float): Float {
+        val t = ((x - e0) / (e1 - e0)).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    /** اعتماد از خطای تطبیق روشنایی در یک‌چهارم رزولوشن */
+    fun confidenceFromResidual(residual: Float): Float =
+        1f - smoothstep(0.04f, 0.16f, residual)
+
+    /**
+     * ریسک هالهٔ پس‌زمینهٔ روشن یکدست (0.0.23): آسمان و دیوار سفید بافت
+     * ندارند، پس خطای تطبیق و Census هر دو فریب می‌خورند و اعتماد ماسک
+     * بی‌دلیل بالا می‌ماند. ریسک فقط وقتی بالا می‌رود که هر سه با هم
+     * باشند: روشنایی بالا، بافت محلی کم و گرادیان میدان حرکت (مرز حرکت).
+     * آسمان ثابت یا صحنهٔ روشن بدون جسم متحرک گرادیان ندارد و ریسکش صفر
+     * می‌ماند تا روانی از بین نرود. flowGradient اختلاف بردار همسایه‌ها
+     * در پیکسل تمام‌رزولوشن است.
+     */
+    fun brightUniformRisk(luma: Float, textureRange: Float, flowGradient: Float): Float {
+        if (!luma.isFinite() || !textureRange.isFinite() || !flowGradient.isFinite()) return 0f
+        val bright = smoothstep(0.60f, 0.85f, luma)
+        val uniform = 1f - smoothstep(0.015f, 0.09f, textureRange)
+        val boundary = smoothstep(1.5f, 6.0f, flowGradient)
+        return bright * uniform * boundary
+    }
+
+    /**
+     * ریسک هالهٔ کنتراست دوطرفه (0.0.25، مرحلهٔ سوم): بازخورد مرتضی روی
+     * 0.0.24 این بود که هاله فقط پس‌زمینهٔ روشن نیست؛ جسم تیره جلوی
+     * آسمان/نور و جسم سفید جلوی پس‌زمینهٔ تیره‌تر هم هاله می‌دهد.
+     * [edgeContrast] اختلاف میانگین روشنایی دو طرف لبه است (ستون چپ در
+     * برابر راست یا ردیف بالا در برابر پایین در همسایگی ۳×۳ یک‌چهارم
+     * رزولوشن)؛ در بافت شلوغ میانگین دو طرف نزدیک است و ریسک ساخته
+     * نمی‌شود، ولی لبهٔ تمیز پرکنتراست در هر دو جهت (تیره‌به‌روشن و
+     * روشن‌به‌تیره) همان حفاظتی را می‌گیرد که آسمان روشن می‌گرفت.
+     * ریسک نهایی بیشینهٔ این و [brightUniformRisk] است.
+     */
+    fun contrastRisk(luma: Float, textureRange: Float, flowGradient: Float,
+                     edgeContrast: Float): Float {
+        if (!edgeContrast.isFinite() || !flowGradient.isFinite()) return 0f
+        val boundary = smoothstep(1.5f, 6.0f, flowGradient)
+        val contrast = smoothstep(0.08f, 0.30f, kotlin.math.abs(edgeContrast))
+        return maxOf(brightUniformRisk(luma, textureRange, flowGradient),
+            boundary * contrast)
+    }
+
+    /**
+     * پهنای نوار انسداد جهت‌دار (0.0.25) در تکسل یک‌چهارم رزولوشن:
+     * نوار تازه‌آشکار/پنهان‌شده به اندازهٔ اختلاف جابه‌جایی دو طرف مرز
+     * (گرادیان میدان حرکت) پهن است و ماسک در جهت حرکت تا همین اندازه
+     * گشاد می‌شود، نه یکدست در همهٔ جهت‌ها. کف یک تکسل و سقف پنج تکسل
+     * (۲۰ پیکسل اصلی) تا حرکت تند ماسک را روی کل تصویر پهن نکند.
+     */
+    fun directionalBandWidth(flowGradient: Float, displacement: Float): Float {
+        if (!flowGradient.isFinite() || !displacement.isFinite()) return 1f
+        val fromBoundary = flowGradient * 0.75f
+        val fromMotion = kotlin.math.abs(displacement) * 0.5f
+        return maxOf(fromBoundary, minOf(fromMotion, 2.5f)).coerceIn(1f, 5f)
+    }
+
+    /** اعتماد ماسک با ریسک هاله/بافت: خطای کم دیگر اعتماد کامل نمی‌دهد */
+    fun confidenceWithTexture(residual: Float, haloRisk: Float): Float =
+        confidenceFromResidual(residual) * (1f - 0.78f * haloRisk.coerceIn(0f, 1f))
+
+    /**
+     * دیده‌شدن از واگرایی میدان حرکت: گسترش (واگرایی مثبت) یعنی پس‌زمینه
+     * تازه آشکار می‌شود و فقط در فریم B هست؛ فشردگی یعنی پنهان‌شدن و فقط
+     * فریم A معتبر است. با خطای تطبیق دروازه‌بانی می‌شود تا زوم و چرخش
+     * واقعی ترکیب را منحرف نکنند. خروجی ‎-1..1‎؛ مثبت یعنی اعتماد به B.
+     */
+    fun visibilityFromDivergence(divergence: Float, residual: Float, haloRisk: Float = 0f): Float {
+        // در ناحیهٔ روشن یکدست خطای تطبیق پایین است و دروازهٔ خطا بسته
+        // می‌ماند؛ ریسک هاله خودش دروازه را باز می‌کند تا ترکیب
+        // نامتقارن آن‌جا هم به فریم درست تکیه کند
+        val gate = maxOf(smoothstep(0.03f, 0.12f, residual),
+            haloRisk.coerceIn(0f, 1f) * 0.9f)
+        return (divergence * 0.55f).coerceIn(-1f, 1f) * gate
+    }
+
+    /** قدرت حذف فریم اشتباه در ترکیب نامتقارن؛ در ریسک روشن قوی‌تر است */
+    fun asymmetryStrength(haloRisk: Float): Float =
+        0.92f + 0.065f * haloRisk.coerceIn(0f, 1f)
+
+    /** وزن‌های نامتقارن دو فریم؛ جمعشان یک است */
+    fun frameWeights(alpha: Float, visibility: Float, haloRisk: Float = 0f): Pair<Float, Float> {
+        val strength = asymmetryStrength(haloRisk)
+        val vA = 1f - maxOf(visibility, 0f) * strength
+        val vB = 1f - maxOf(-visibility, 0f) * strength
+        val wA = (1f - alpha) * vA
+        val wB = alpha * vB
+        val sum = wA + wB
+        if (sum <= 0f) return (1f - alpha) to alpha
+        return (wA / sum) to (wB / sum)
+    }
+
+    /** سهم نامزد دوم در ترکیب نرم؛ سقف دارد تا شبح دو لبه ساخته نشود */
+    fun softSecondShare(bestErr: Float, secondErr: Float): Float {
+        if (!secondErr.isFinite() || secondErr <= bestErr) return 0.30f
+        return 0.30f * kotlin.math.exp(-(secondErr - bestErr) / 0.045f)
+    }
+
+    /**
+     * وزن بذر پر کردن پس‌زمینه (0.0.24): تکسل مطمئن بذر است و بردارش به
+     * ناحیهٔ کم‌اعتماد پخش می‌شود؛ تکسل کم‌اعتماد یا پرریسک بذر نیست تا
+     * بردار جسم جلویی خودش را به پس‌زمینه تحمیل نکند
+     */
+    fun backgroundSeedWeight(maskConfidence: Float, haloRisk: Float): Float {
+        if (!maskConfidence.isFinite() || !haloRisk.isFinite()) return 0f
+        return smoothstep(0.45f, 0.85f, maskConfidence) *
+            (1f - 0.85f * haloRisk.coerceIn(0f, 1f))
+    }
+
+    /**
+     * قدرت نمونه‌برداری تک‌فریمی با جریان پرشدهٔ پس‌زمینه (0.0.24):
+     * فقط جایی که ماسک بد یا ریسک هاله بالا است و جهت دیده‌شدن معلوم
+     * است؛ جای مطمئن دست نمی‌خورد تا روانی حفظ شود
+     */
+    fun backgroundFillStrength(maskConfidence: Float, haloRisk: Float,
+                               visibility: Float, fillTrust: Float): Float {
+        if (!maskConfidence.isFinite() || !haloRisk.isFinite() ||
+            !visibility.isFinite() || !fillTrust.isFinite()) return 0f
+        val badness = maxOf(1f - smoothstep(0.10f, 0.70f, maskConfidence),
+            haloRisk.coerceIn(0f, 1f))
+        val side = smoothstep(0.15f, 0.75f, kotlin.math.abs(visibility))
+        return (badness * side * fillTrust.coerceIn(0f, 1f) * 0.9f).coerceIn(0f, 0.9f)
+    }
+
+    /**
+     * وزن بزرگ‌کردن دوطرفهٔ مشترک میدان حرکت (0.0.24): فاصلهٔ مکانی و
+     * اختلاف روشنایی با فریم راهنما؛ تکسل آن‌طرف لبه وزن ناچیز می‌گیرد
+     * تا بردار جسم جلویی در پس‌زمینه پخش نشود
+     */
+    fun bilateralWeight(spatialDist2: Float, lumaDiff: Float): Float {
+        if (!spatialDist2.isFinite() || !lumaDiff.isFinite()) return 0f
+        val d = lumaDiff * 12f
+        return kotlin.math.exp(-spatialDist2 * 0.9f) *
+            (kotlin.math.exp(-d * d) + 0.001f)
+    }
+
+    /**
+     * اعتماد نهایی رسم: خطای تمام‌رزولوشن × ماسک گشادشدهٔ یک‌چهارم
+     * رزولوشن. در نوار پرریسک اگر جهت دیده‌شدن معلوم نباشد (0.0.25)
+     * اعتماد باز هم کمتر می‌شود تا رسم به فریم نزدیک‌تر برگردد؛ لبه
+     * تمیز می‌ماند حتی اگر آن تکه کمی کمتر روان شود.
+     */
+    fun drawConfidence(errConfidence: Float, maskConfidence: Float, haloRisk: Float = 0f,
+                       visibility: Float = 0f): Float {
+        val risk = haloRisk.coerceIn(0f, 1f)
+        val uncertain = 1f - kotlin.math.abs(visibility).coerceIn(0f, 1f)
+        return errConfidence * (0.15f + 0.85f * smoothstep(0.10f, 0.70f, maskConfidence)) *
+            (1f - risk * (0.45f + 0.35f * uncertain)).coerceIn(0f, 1f)
+    }
+}
+
+/**
+ * عکس لحظه‌ای آمار فریم‌ساز برای پوشش اطلاعات فنی (0.0.25، حالت
+ * پیشرفته). نرخ‌ها روی پنجرهٔ بین دو خواندن حساب می‌شوند؛ مقدار منفی
+ * یعنی هنوز اندازه‌گیری نشده است.
+ */
+data class InterpStats(
+    val inputFps: Float, val outputFps: Float, val interpFps: Float,
+    val flowMs: Double, val drawMs: Double, val maskMs: Double, val fillMs: Double,
+    val censusTier: Int, val internalW: Int, val internalH: Int,
+    val capped: Boolean, val doubleRate: Boolean
+)
+
+/**
  * رندرکنندهٔ فریم‌ساز روی نخ GL اختصاصی. ورودی: [inputSurface] (خروجی
  * ExoPlayer)؛ خروجی: SurfaceTexture همان TextureView پلیر از [setOutput].
  * هر خطای GL به [onError] (روی نخ اصلی) می‌رسد تا پلیر به مسیر عادی برگردد.
@@ -197,6 +414,8 @@ class FrameInterpolator(
 
     private var progCopy = 0; private var progLuma4 = 0; private var progDown2 = 0
     private var progCoarse = 0; private var progRefine = 0; private var progSmooth = 0; private var progOcc = 0; private var progCensus = 0
+    private var progMask = 0; private var progMaskDilate = 0; private var progStats = 0
+    private var progBgFill = 0
     private var progInterp = 0
     private var fbo = 0
     private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder())
@@ -204,14 +423,19 @@ class FrameInterpolator(
 
     private class Slot {
         var tex = 0; var l4 = 0; var l8 = 0; var l16 = 0; var flow = 0; var occ = 0
-        var c4 = 0; var c8 = 0; var c16 = 0
+        var c4 = 0; var c8 = 0; var c16 = 0; var mask = 0; var bg = 0
         var id = -1; var ts = 0L; var used = false
         var prevId = -1; var hasFlow = false; var hasOcc = false; var hasCensus = false
+        /** برش صحنه بین فریم قبلی و این فریم: فریم میانی ساخته نمی‌شود */
+        var cutBefore = false
     }
     private val slots = Array(4) { Slot() }
-    private var coarseTex = 0; private var midTex = 0; private var refineTex = 0
+    private var coarseTex = 0; private var midTex = 0; private var refineTex = 0; private var statsTex = 0
+    private val cutDetector = SceneCutDetector()
+    private var lastCutLogNs = 0L
     private var fwdC = 0; private var fwdM = 0; private var bwdC = 0; private var bwdM = 0
-    private var storeW = 0; private var storeH = 0
+    @Volatile private var storeW = 0; @Volatile private var storeH = 0
+    @Volatile private var storeCapped = false
     private var l4W = 0; private var l4H = 0; private var l8W = 0; private var l8H = 0
     private var l16W = 0; private var l16H = 0
     private var wantW = 0; private var wantH = 0
@@ -245,7 +469,12 @@ class FrameInterpolator(
     @Volatile private var released = false
 
     // آمار برای لاگ
-    private var statFrames = 0; private var statInterp = 0; private var statDraws = 0
+    private var statFrames = 0; private var statInterp = 0; private var statDraws = 0; private var statCuts = 0
+    // شمارندهٔ جدا برای پوشش اطلاعات فنی (0.0.25)؛ لاگ ۱۰ ثانیه‌ای
+    // شمارندهٔ خودش را ریست می‌کند و نباید پنجرهٔ پوشش را خراب کند
+    @Volatile private var ovFrames = 0; @Volatile private var ovDraws = 0; @Volatile private var ovInterp = 0
+    @Volatile private var ovSinceNs = 0L
+    @Volatile private var ovInputFps = -1f; @Volatile private var ovOutputFps = -1f; @Volatile private var ovInterpFps = -1f
     private var statSince = 0L
     private var firstFrameLogged = false
 
@@ -267,6 +496,28 @@ class FrameInterpolator(
     fun setVideoSize(width: Int, height: Int) {
         if (released) return
         gl.post { wantW = width; wantH = height; if (!failed) ensureStorage() }
+    }
+
+    /**
+     * آمار لحظه‌ای برای پوشش اطلاعات فنی (0.0.25)؛ از نخ اصلی صدا زده
+     * می‌شود. نرخ‌ها از شمارنده‌های جدا روی پنجرهٔ بین دو خواندن
+     * (حداقل ~۰٫۴ ثانیه) حساب می‌شوند تا با لاگ ۱۰ ثانیه‌ای قاطی نشوند.
+     */
+    fun statsSnapshot(): InterpStats {
+        val now = System.nanoTime()
+        val since = ovSinceNs
+        if (since == 0L) {
+            ovSinceNs = now; ovFrames = 0; ovDraws = 0; ovInterp = 0
+        } else if (now - since >= 400_000_000L) {
+            val secs = (now - since) / 1e9f
+            ovInputFps = ovFrames / secs
+            ovOutputFps = ovDraws / secs
+            ovInterpFps = ovInterp / secs
+            ovSinceNs = now; ovFrames = 0; ovDraws = 0; ovInterp = 0
+        }
+        return InterpStats(ovInputFps, ovOutputFps, ovInterpFps,
+            flowMs, drawMs, maskMs, fillMs, censusTier,
+            storeW, storeH, storeCapped, doubleRate)
     }
 
     /** پاک‌کردن صف فریم‌ها (پلیر تازه/seek) */
@@ -334,9 +585,14 @@ class FrameInterpolator(
         progSmooth = program(VS_300, FS_SMOOTH)
         progOcc = program(VS_300, FS_OCC)
         progCensus = program(VS_300, FS_CENSUS)
+        progMask = program(VS_300, FS_MASK)
+        progMaskDilate = program(VS_300, FS_MASK_DILATE)
+        progStats = program(VS_300, FS_STATS)
+        progBgFill = program(VS_300, FS_BG_FILL)
         progInterp = program(VS_300, FS_INTERP)
         val ids = IntArray(1)
         GLES20.glGenFramebuffers(1, ids, 0); fbo = ids[0]
+        initStatsPbos()
 
         GLES20.glGenTextures(1, ids, 0); oesTex = ids[0]
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
@@ -425,6 +681,8 @@ class FrameInterpolator(
             s.c4 = tex(l4W, l4H, GLES30.GL_R8, GLES30.GL_RED, GLES20.GL_NEAREST)
             s.c8 = tex(l8W, l8H, GLES30.GL_R8, GLES30.GL_RED, GLES20.GL_NEAREST)
             s.c16 = tex(l16W, l16H, GLES30.GL_R8, GLES30.GL_RED, GLES20.GL_NEAREST)
+            s.mask = tex(l4W, l4H, GLES30.GL_RGBA8, GLES20.GL_RGBA, GLES20.GL_LINEAR)
+            s.bg = tex(l4W, l4H, GLES30.GL_RGBA8, GLES20.GL_RGBA, GLES20.GL_LINEAR)
         }
         coarseTex = tex(l16W, l16H, GLES30.GL_RGBA8, GLES20.GL_RGBA, GLES20.GL_NEAREST)
         midTex = tex(l8W, l8H, GLES30.GL_RGBA8, GLES20.GL_RGBA, GLES20.GL_NEAREST)
@@ -433,21 +691,26 @@ class FrameInterpolator(
         bwdC = tex(l16W, l16H, GLES30.GL_RGBA8, GLES20.GL_RGBA, GLES20.GL_NEAREST)
         bwdM = tex(l8W, l8H, GLES30.GL_RGBA8, GLES20.GL_RGBA, GLES20.GL_NEAREST)
         refineTex = tex(l4W, l4H, GLES30.GL_RGBA8, GLES20.GL_RGBA, GLES20.GL_NEAREST)
+        statsTex = tex(STATS_W, STATS_H, GLES30.GL_RGBA8, GLES20.GL_RGBA, GLES20.GL_NEAREST)
         clearFrames()
+        storeCapped = FrameInterpolation.isCapped(wantW, wantH)
         AppLog.i("Interp", "حافظهٔ فریم‌ساز: ${storeW}×$storeH (ویدیو ${wantW}×$wantH) " +
-            "میدان حرکت ${l4W}×$l4H")
+            "میدان حرکت ${l4W}×$l4H " +
+            if (storeCapped) "داخلی با سقف 720p محدود شد" else "داخلی بدون محدودیت")
     }
 
     private fun deleteStorage() {
         val list = mutableListOf<Int>()
-        for (s in slots) { list += listOf(s.tex, s.l4, s.l8, s.l16, s.flow, s.occ, s.c4, s.c8, s.c16); s.tex = 0; s.l4 = 0; s.l8 = 0; s.l16 = 0; s.flow = 0; s.occ = 0; s.c4 = 0; s.c8 = 0; s.c16 = 0 }
-        list += listOf(coarseTex, midTex, refineTex, fwdC, fwdM, bwdC, bwdM); coarseTex = 0; midTex = 0; refineTex = 0; fwdC = 0; fwdM = 0; bwdC = 0; bwdM = 0
+        for (s in slots) { list += listOf(s.tex, s.l4, s.l8, s.l16, s.flow, s.occ, s.c4, s.c8, s.c16, s.mask, s.bg); s.tex = 0; s.l4 = 0; s.l8 = 0; s.l16 = 0; s.flow = 0; s.occ = 0; s.c4 = 0; s.c8 = 0; s.c16 = 0; s.mask = 0; s.bg = 0 }
+        list += listOf(coarseTex, midTex, refineTex, fwdC, fwdM, bwdC, bwdM, statsTex); coarseTex = 0; midTex = 0; refineTex = 0; fwdC = 0; fwdM = 0; bwdC = 0; bwdM = 0; statsTex = 0
         val ids = list.filter { it != 0 }.toIntArray()
         if (ids.isNotEmpty()) GLES20.glDeleteTextures(ids.size, ids, 0)
     }
 
     private fun clearFrames() {
-        for (s in slots) { s.used = false; s.id = -1; s.hasFlow = false; s.hasOcc = false; s.prevId = -1 }
+        for (s in slots) { s.used = false; s.id = -1; s.hasFlow = false; s.hasOcc = false; s.hasCensus = false; s.cutBefore = false; s.prevId = -1 }
+        clearPendingStats()
+        cutDetector.reset()
         lastFrameId = -1
         lastDrawn = null
         forceDraw = true
@@ -480,13 +743,12 @@ class FrameInterpolator(
             }
             val prevAfter = if (lastFrameId >= 0) slots.firstOrNull { it.used && it.id == lastFrameId } else null
             val slot = slots.firstOrNull { !it.used } ?: slots.filter { it.used }.minByOrNull { it.ts }!!
-            slot.used = true; slot.id = nextId++; slot.ts = ts; slot.hasFlow = false; slot.hasOcc = false; slot.hasCensus = false
+            slot.used = true; slot.id = nextId++; slot.ts = ts; slot.hasFlow = false; slot.hasOcc = false; slot.hasCensus = false; slot.cutBefore = false
             slot.prevId = prevAfter?.id ?: -1
             copyInput(slot)
             buildPyramid(slot)
             if (prevAfter != null && prevAfter !== slot) {
-                computeFlow(prevAfter, slot)
-                slot.hasFlow = true
+                slot.hasFlow = computeFlow(prevAfter, slot)
             }
             lastFrameId = slot.id
             if (!firstFrameLogged) {
@@ -494,7 +756,7 @@ class FrameInterpolator(
                 AppLog.i("Interp", "اولین فریم به فریم‌ساز رسید: مُهر=${if (clock.usingArrival) "زمان‌رسیدن" else "دیکدر"} " +
                     "خروجی=${if (window == EGL14.EGL_NO_SURFACE) "هنوز وصل نیست" else "وصل"}")
             }
-            statFrames++
+            statFrames++; ovFrames++
             schedule()
         } catch (t: Throwable) { fail("دریافت فریم", t) }
     }
@@ -556,12 +818,29 @@ class FrameInterpolator(
      * جست‌وجوی درشت ±۴ در یک‌شانزدهم رزولوشن (~±۶۴ پیکسل اصلی)، پالایش
      * ±۱ و نیم‌پیکسل در یک‌هشتم و یک‌چهارم، سپس میانهٔ ۳×۳
      */
-    private fun computeFlow(a: Slot, b: Slot) {
+    /** برگشت false یعنی برش صحنه: این جفت فریم میانی ندارد */
+    private fun computeFlow(a: Slot, b: Slot): Boolean {
         val timed = gpuTimingDue()
         val t0 = if (timed) { GLES20.glFinish(); System.nanoTime() } else 0L
+        // 0.0.23: تصمیم برش جفت قبلی اگر آماده شده باشد همین‌جا اعمال
+        // می‌شود؛ نامزد زمانی این جفت چون a.hasFlow پاک شده خودکار
+        // بی‌اعتبار می‌شود
+        pollPendingStats()
         coarsePass(a, b, coarseTex, -0.5f, 0.5f)
-        // 0.0.12: میدان جفت قبلی (در a.flow) نامزد زمانی هر دو پالایش است
-        val prevFlow = if (a.hasFlow) a.flow else 0
+        // 0.0.23: آمار برش ناهمگام خوانده می‌شود و تصمیم حداکثر یک جفت
+        // دیرتر (معمولاً در vsync بعدی، پیش از رسم فریم میانی) اعمال
+        // می‌شود؛ خواندن همگام 0.0.22 روی Adreno 610 تا ۱۲ms و موقع
+        // تعویض حالت تا ۶۲ms نخ GL را نگه می‌داشت. فقط در مسیر fallback
+        // همگام برش همین‌جا معلوم می‌شود و بقیهٔ برآورد انجام نمی‌شود
+        if (queueSceneStats(a, b)) {
+            b.cutBefore = true
+            statCuts++
+            if (timed) { GLES20.glFinish(); flowMs = (System.nanoTime() - t0) / 1e6 }
+            return false
+        }
+        // 0.0.12: میدان جفت قبلی (در a.flow) نامزد زمانی هر دو پالایش است؛
+        // بعد از برش صحنه نامزد زمانی معتبر نیست
+        val prevFlow = if (a.hasFlow && !a.cutBefore) a.flow else 0
         val cen = a.hasCensus && b.hasCensus
         val midCen = cen && censusTier < 3
         refinePass(a.l8, b.l8, coarseTex, midTex, l8W, l8H, 0.5f, prevFlow, -0.5f, 0.5f,
@@ -573,26 +852,230 @@ class FrameInterpolator(
         bindTarget(b.flow, l4W, l4H)
         GLES20.glUseProgram(progSmooth)
         sampler(progSmooth, "uFlow", 0, refineTex)
+        sampler(progSmooth, "uLA", 1, a.l4)
+        sampler(progSmooth, "uLB", 2, b.l4)
         drawQuad(progSmooth)
-        // 0.0.13: تشخیص پنهان‌شدگی (فقط حالت دو برابر که بودجهٔ GPU دارد):
-        // میدان رفت A→B و برگشت B→A در یک‌هشتم رزولوشن و چک هماهنگی‌شان
-        if (doubleRate && OCCLUSION_ENABLED) {
-            coarsePass(a, b, fwdC, 0f, 1f)
-            refinePass(a.l8, b.l8, fwdC, fwdM, l8W, l8H, 0.5f, 0, 0f, 1f)
-            coarsePass(a, b, bwdC, 1f, 0f)
-            refinePass(a.l8, b.l8, bwdC, bwdM, l8W, l8H, 0.5f, 0, 1f, 0f)
-            bindTarget(b.occ, l8W, l8H)
-            GLES20.glUseProgram(progOcc)
-            sampler(progOcc, "uF", 0, fwdM); sampler(progOcc, "uG", 1, bwdM)
-            GLES20.glUniform2f(GLES20.glGetUniformLocation(progOcc, "uTexel"), 1f / l8W, 1f / l8H)
-            drawQuad(progOcc)
-            b.hasOcc = true
-        }
+        buildMask(a, b, timed)
         if (timed) {
             GLES20.glFinish()
             flowMs = (System.nanoTime() - t0) / 1e6
             adaptTier()
         }
+        return true
+    }
+
+    /**
+     * ماسک آرتیفکت و دیده‌شدن در یک‌چهارم رزولوشن (0.0.22): پاس خام از
+     * خطای تطبیق متقارن اعتماد و از واگرایی میدان حرکت دیده‌شدن می‌سازد و
+     * در refineTex (که بعد از هموارسازی آزاد است) می‌نویسد؛ پاس دوم ماسک
+     * را گشاد می‌کند چون هاله از تکسل بد پهن‌تر است. خروجی در b.mask:
+     * r=اعتماد، g=دیده‌شدن کدشده (۰٫۵ خنثی، بیشتر یعنی اعتماد به B)،
+     * b=ریسک هالهٔ کنتراست دوطرفه (0.0.25).
+     */
+    private fun buildMask(a: Slot, b: Slot, timed: Boolean) {
+        val t0 = if (timed) { GLES20.glFinish(); System.nanoTime() } else 0L
+        bindTarget(refineTex, l4W, l4H)
+        GLES20.glUseProgram(progMask)
+        sampler(progMask, "uLA", 0, a.l4)
+        sampler(progMask, "uLB", 1, b.l4)
+        sampler(progMask, "uFlow", 2, b.flow)
+        sampler(progMask, "uOcc", 3, if (b.hasOcc) b.occ else b.l8)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progMask, "uOccOn"),
+            if (b.hasOcc) 1f else 0f)
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(progMask, "uTexel"), 1f / l4W, 1f / l4H)
+        drawQuad(progMask)
+        bindTarget(b.mask, l4W, l4H)
+        GLES20.glUseProgram(progMaskDilate)
+        sampler(progMaskDilate, "uMask", 0, refineTex)
+        sampler(progMaskDilate, "uFlow", 1, b.flow)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progMaskDilate, "uBandScale"),
+            1f)
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(progMaskDilate, "uTexel"), 1f / l4W, 1f / l4H)
+        drawQuad(progMaskDilate)
+        if (timed) { GLES20.glFinish(); maskMs = (System.nanoTime() - t0) / 1e6 }
+        buildBackgroundFill(a, b, timed)
+    }
+
+    /**
+     * پر کردن جریان پس‌زمینه (0.0.24): سه گام پخش در یک‌چهارم رزولوشن.
+     * بذر تکسل مطمئن ماسک است؛ بردارش با وزن شباهت روشنایی به ناحیهٔ
+     * کم‌اعتماد/پرریسک پخش می‌شود تا در نوار تازه‌آشکارشده پس‌زمینه با
+     * بردار خودش از فریم درست نمونه‌برداری شود، نه با بردار جسم جلویی.
+     * خروجی در b.bg: rg=بردار پس‌زمینه، b=اعتماد پر شدن، a=دیده‌شدن.
+     * ping-pong بین b.bg و refineTex (بعد از ماسک آزاد است)
+     */
+    private fun buildBackgroundFill(a: Slot, b: Slot, timed: Boolean) {
+        val t0 = if (timed) { GLES20.glFinish(); System.nanoTime() } else 0L
+        var src = 0
+        var dst = b.bg
+        for (step in 0 until 3) {
+            bindTarget(dst, l4W, l4H)
+            GLES20.glUseProgram(progBgFill)
+            sampler(progBgFill, "uFlow", 0, b.flow)
+            sampler(progBgFill, "uMask", 1, b.mask)
+            sampler(progBgFill, "uPrev", 2, if (src == 0) b.flow else src)
+            sampler(progBgFill, "uLA", 3, a.l4)
+            sampler(progBgFill, "uLB", 4, b.l4)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(progBgFill, "uFirst"),
+                if (step == 0) 1f else 0f)
+            drawQuad(progBgFill)
+            src = dst
+            dst = if (dst == b.bg) refineTex else b.bg
+        }
+        if (timed) { GLES20.glFinish(); fillMs = (System.nanoTime() - t0) / 1e6 }
+    }
+
+    /**
+     * آمار برش صحنه (0.0.22، ناهمگام 0.0.23): شیدر در شبکهٔ ۱۶×۹ میانگین
+     * خطای تطبیق سطح درشت، کسر بلوک‌های بد و روشنایی میانگین دو فریم را
+     * حساب می‌کند (۵۷۶ بایت). خواندن با PBO حلقه‌ای و fence انجام می‌شود
+     * تا نخ GL منتظر GPU نماند؛ تصمیم در [pollPendingStats] با حداکثر یک
+     * جفت تأخیر اعمال می‌شود و معمولاً در vsync بعدی، پیش از رسم فریم
+     * میانی همان جفت، آماده است. اگر PBO روی درایور خطا بدهد، مسیر همگام
+     * قبلی fallback است و در لاگ اعلام می‌شود. زمان CPU آمار در لاگ
+     * Interp ثبت می‌شود تا رفتن توقف همگام‌سازی دیده شود.
+     */
+    private val statsBuffer: ByteBuffer = ByteBuffer.allocateDirect(STATS_W * STATS_H * 4)
+        .order(ByteOrder.nativeOrder())
+    private class PendingStats(val pbo: Int, val sync: Long, val bId: Int)
+    private val statsPbos = IntArray(3)
+    private val pendingStats = ArrayDeque<PendingStats>()
+    private var statsAsync = true
+    private var statStatsDropped = 0
+
+    private fun initStatsPbos() {
+        GLES30.glGenBuffers(statsPbos.size, statsPbos, 0)
+        for (pbo in statsPbos) {
+            GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
+            GLES30.glBufferData(GLES30.GL_PIXEL_PACK_BUFFER, STATS_W * STATS_H * 4,
+                null, GLES30.GL_STREAM_READ)
+        }
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+        if (GLES20.glGetError() != GLES20.GL_NO_ERROR || statsPbos.any { it == 0 }) {
+            statsAsync = false
+            AppLog.w("Interp", "PBO آمار برش ساخته نشد؛ خواندن همگام fallback فعال است")
+        }
+    }
+
+    private fun clearPendingStats() {
+        for (pending in pendingStats) GLES30.glDeleteSync(pending.sync)
+        pendingStats.clear()
+    }
+
+    /** برگشت true یعنی برش در مسیر همگام همین‌جا معلوم شد */
+    private fun queueSceneStats(a: Slot, b: Slot): Boolean {
+        bindTarget(statsTex, STATS_W, STATS_H)
+        GLES20.glUseProgram(progStats)
+        sampler(progStats, "uA", 0, a.l16)
+        sampler(progStats, "uB", 1, b.l16)
+        sampler(progStats, "uFlow", 2, coarseTex)
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(progStats, "uSize"), l16W.toFloat(), l16H.toFloat())
+        drawQuad(progStats)
+        val t0 = System.nanoTime()
+        if (!statsAsync) {
+            statsBuffer.clear()
+            GLES20.glReadPixels(0, 0, STATS_W, STATS_H, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, statsBuffer)
+            statsMs = (System.nanoTime() - t0) / 1e6
+            return evaluateStats(b.id, async = false)
+        }
+        val pbo = statsPbos.firstOrNull { candidate -> pendingStats.none { it.pbo == candidate } }
+        if (pbo == null) {
+            // هر سه PBO در انتظارند؛ آمار این جفت افتاد ولی نخ GL نگه داشته نمی‌شود
+            statStatsDropped++
+            statsMs = (System.nanoTime() - t0) / 1e6
+            return false
+        }
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
+        GLES30.glReadPixels(0, 0, STATS_W, STATS_H, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, 0)
+        val sync = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+        if (sync == 0L || GLES20.glGetError() != GLES20.GL_NO_ERROR) {
+            statsAsync = false
+            clearPendingStats()
+            AppLog.w("Interp", "خواندن ناهمگام آمار برش خطا داد؛ از این به بعد همگام خوانده می‌شود")
+            statsMs = (System.nanoTime() - t0) / 1e6
+            return false
+        }
+        pendingStats.addLast(PendingStats(pbo, sync, b.id))
+        statsMs = (System.nanoTime() - t0) / 1e6
+        return false
+    }
+
+    /**
+     * تصمیم‌های آمادهٔ آمار برش را بدون انتظار اعمال می‌کند؛ در شروع
+     * برآورد جفت بعدی و پیش از رسم هر vsync صدا زده می‌شود تا فریم
+     * ترکیبی برش ساخته نشود. اگر فریمی از جفت برش پیش از آماده‌شدن
+     * تصمیم رسم شده باشد، حداکثر همان یک فریم ترکیبی است و بعدش
+     * فریم‌ساز به فریم اصلی برمی‌گردد.
+     */
+    private fun pollPendingStats() {
+        while (pendingStats.isNotEmpty()) {
+            val pending = pendingStats.first()
+            val status = GLES30.glClientWaitSync(pending.sync, 0, 0)
+            if (status == GLES30.GL_TIMEOUT_EXPIRED) return
+            val t0 = System.nanoTime()
+            pendingStats.removeFirst()
+            GLES30.glDeleteSync(pending.sync)
+            if (status == GLES30.GL_WAIT_FAILED) {
+                statsAsync = false
+                clearPendingStats()
+                AppLog.w("Interp", "انتظار fence آمار برش خطا داد؛ از این به بعد همگام خوانده می‌شود")
+                return
+            }
+            GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pending.pbo)
+            val mapped = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, 0,
+                STATS_W * STATS_H * 4, GLES30.GL_MAP_READ_BIT) as? ByteBuffer
+            if (mapped == null) {
+                GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+                statsAsync = false
+                clearPendingStats()
+                AppLog.w("Interp", "نگاشت PBO آمار برش خطا داد؛ از این به بعد همگام خوانده می‌شود")
+                return
+            }
+            statsBuffer.clear()
+            mapped.order(ByteOrder.nativeOrder())
+            statsBuffer.put(mapped)
+            GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER)
+            GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+            statsMs = (System.nanoTime() - t0) / 1e6
+            evaluateStats(pending.bId, async = true)
+        }
+    }
+
+    /** آمار خوانده‌شده را می‌سنجد و برش را روی اسلات همان جفت اعمال می‌کند */
+    private fun evaluateStats(bId: Int, async: Boolean): Boolean {
+        var sad = 0.0; var bad = 0.0; var la = 0.0; var lb = 0.0
+        val n = STATS_W * STATS_H
+        for (i in 0 until n) {
+            sad += (statsBuffer.get(i * 4).toInt() and 0xFF) / 255.0
+            bad += (statsBuffer.get(i * 4 + 1).toInt() and 0xFF) / 255.0
+            la += (statsBuffer.get(i * 4 + 2).toInt() and 0xFF) / 255.0
+            lb += (statsBuffer.get(i * 4 + 3).toInt() and 0xFF) / 255.0
+        }
+        val meanSad = (sad / n).toFloat()
+        val badFraction = (bad / n).toFloat()
+        val lumaShift = kotlin.math.abs(la / n - lb / n).toFloat()
+        val cut = cutDetector.evaluate(meanSad, badFraction, lumaShift)
+        if (cut) {
+            // اعمال پس‌نگر: این جفت دیگر فریم میانی ندارد و نامزد زمانی
+            // جفت بعدی هم چون hasFlow پاک شده بی‌اعتبار است
+            val slot = slots.firstOrNull { it.used && it.id == bId }
+            if (slot != null) {
+                slot.cutBefore = true
+                slot.hasFlow = false
+                forceDraw = true
+            }
+            if (async) statCuts++
+            val now = System.nanoTime()
+            if (now - lastCutLogNs > 2_000_000_000L) {
+                lastCutLogNs = now
+                AppLog.i("Interp", "برش صحنه: فریم میانی ساخته نشد" +
+                    (if (async) " (تصمیم ناهمگام)" else "") +
+                    " (خطا=${"%.3f".format(meanSad)} بلوک‌بد=${"%.2f".format(badFraction)} " +
+                    "روشنایی=${"%.3f".format(lumaShift)})")
+            }
+        }
+        return cut
     }
 
     private fun coarsePass(a: Slot, b: Slot, out: Int, wa: Float, wb: Float) {
@@ -631,8 +1114,11 @@ class FrameInterpolator(
     }
 
     private var flowTimingCounter = 0
-    private var flowMs = -1.0
-    private var drawMs = -1.0
+    @Volatile private var flowMs = -1.0
+    @Volatile private var drawMs = -1.0
+    @Volatile private var maskMs = -1.0
+    @Volatile private var fillMs = -1.0
+    private var statsMs = -1.0
 
     /**
      * سطح کیفیت تطبیقی Census (0.0.15): ۰ = کامل در همهٔ سطوح، ۱ = در
@@ -683,6 +1169,10 @@ class FrameInterpolator(
         }
         lastVsync = frameTimeNanos
         if (window == EGL14.EGL_NO_SURFACE) return
+        // 0.0.23: تصمیم برش آماده پیش از رسم اعمال شود تا فریم ترکیبی
+        // برش ساخته نشود؛ انتظار صفر است و نخ GL نگه داشته نمی‌شود
+        makeCurrent(window)
+        pollPendingStats()
         val frames = slots.filter { it.used }.sortedBy { it.ts }.map { PacedFrame(it.id, it.ts) }
         val target = frameTimeNanos + vsyncNs - presentationDelayNs
         val picked = FramePacer.pick(frames, target, vsyncNs)
@@ -695,8 +1185,8 @@ class FrameInterpolator(
             drawOutput(a, b, effective.alpha)
             lastDrawn = effective
             forceDraw = false
-            statDraws++
-            if (b != null) statInterp++
+            statDraws++; ovDraws++
+            if (b != null) { statInterp++; ovInterp++ }
         }
         // فریم‌های قدیمی‌تر از a دیگر لازم نیستند
         for (s in slots) if (s.used && s.ts < a.ts) s.used = false
@@ -722,6 +1212,8 @@ class FrameInterpolator(
         sampler(progInterp, "uFlow", 2, (b ?: a).flow)
         sampler(progInterp, "uLA", 3, a.l4)
         sampler(progInterp, "uLB", 4, (b ?: a).l4)
+        sampler(progInterp, "uMask", 5, (b ?: a).mask)
+        sampler(progInterp, "uBg", 6, (b ?: a).bg)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progInterp, "uAlpha"), if (b == null) 0f else alpha)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progInterp, "uFlowSize"), l4W.toFloat(), l4H.toFloat())
         drawQuad(progInterp)
@@ -735,9 +1227,12 @@ class FrameInterpolator(
         AppLog.i("Interp", "فریم‌ساز: ورودی=${"%.1f".format(statFrames / secs)}fps " +
             "خروجی=${"%.1f".format(statDraws / secs)}fps میانی=${"%.1f".format(statInterp / secs)}fps " +
             "GPU‌حرکت=${"%.1f".format(flowMs)}ms GPU‌رسم=${"%.1f".format(drawMs)}ms " +
+            "GPU‌ماسک=${"%.1f".format(maskMs)}ms GPU‌پرکردن=${"%.1f".format(fillMs)}ms آماربرش=${"%.2f".format(statsMs)}ms" +
+            "(${if (statsAsync) "ناهمگام" else "همگام"}) آمارافتاده=$statStatsDropped برش=$statCuts " +
             "Census=${if (doubleRate) censusTier.toString() else "خاموش"} " +
+            "داخلی=${storeW}×$storeH${if (storeCapped) "(سقف720p)" else ""} " +
             "vsync=${"%.1f".format(1e9 / vsyncNs)}Hz مُهرزمان=${if (clock.usingArrival) "زمان‌رسیدن" else "دیکدر"}")
-        statFrames = 0; statInterp = 0; statDraws = 0; statSince = now
+        statFrames = 0; statInterp = 0; statDraws = 0; statCuts = 0; statStatsDropped = 0; statSince = now
     }
 
     private fun fail(where: String, t: Throwable) {
@@ -755,8 +1250,11 @@ class FrameInterpolator(
                 destroyWindow()
                 makeCurrent(pbuffer)
                 deleteStorage()
-                for (p in listOf(progCopy, progLuma4, progDown2, progCoarse, progRefine, progSmooth, progOcc, progCensus, progInterp))
+                for (p in listOf(progCopy, progLuma4, progDown2, progCoarse, progRefine, progSmooth, progOcc, progCensus, progMask, progMaskDilate, progStats, progBgFill, progInterp))
                     if (p != 0) GLES20.glDeleteProgram(p)
+                clearPendingStats()
+                val pbos = statsPbos.filter { it != 0 }.toIntArray()
+                if (pbos.isNotEmpty()) GLES30.glDeleteBuffers(pbos.size, pbos, 0)
                 if (fbo != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
                 if (oesTex != 0) GLES20.glDeleteTextures(1, intArrayOf(oesTex), 0)
             }
@@ -848,6 +1346,9 @@ class FrameInterpolator(
         const val OCCLUSION_ENABLED = false
         /** وزن هزینهٔ Census کنار اختلاف روشنایی (0.0.14، فقط حالت دو برابر) */
         const val CENSUS_WEIGHT = 0.25f
+        /** شبکهٔ آمار برش صحنه؛ خواندن برگشتی فقط ۱۶×۹×۴ بایت است */
+        const val STATS_W = 16
+        const val STATS_H = 9
 
         private const val FLOW_CODEC = """
             const float FR = 64.0;
@@ -1082,12 +1583,17 @@ class FrameInterpolator(
             }
         """
 
-        // میانهٔ مؤلفه‌ای ۳×۳ (0.0.7): بردارهای پرت لبه‌ها را بدون مات‌کردن
-        // مرز حرکت حذف می‌کند
+        // هموارسازی مرزآگاه (0.0.22): اول میانهٔ مؤلفه‌ای ۳×۳ بردار مرجع
+        // را می‌دهد، بعد فقط بردارهایی میانگین گرفته می‌شوند که هم به مرجع
+        // نزدیک‌اند و هم روشنایی‌شان به مرکز شبیه است؛ پس میدان داخل یک
+        // سطح هموار می‌شود ولی از مرز حرکت رد نمی‌شود و بردار پیش‌زمینه
+        // روی پس‌زمینه پخش نمی‌شود
         private const val FS_SMOOTH = """
             #version 300 es
             precision highp float;
             uniform sampler2D uFlow;
+            uniform sampler2D uLA;
+            uniform sampler2D uLB;
             in vec2 vUv;
             out vec4 o;
             $FLOW_CODEC
@@ -1102,16 +1608,277 @@ class FrameInterpolator(
             void main() {
               ivec2 p = ivec2(gl_FragCoord.xy);
               ivec2 mx = textureSize(uFlow, 0) - 1;
+              vec2 vs[9]; float gs[9];
               float xs[9]; float ys[9];
               int k = 0;
               for (int j = -1; j <= 1; j++) {
                 for (int i = -1; i <= 1; i++) {
-                  vec2 v = decFlow(texelFetch(uFlow, clamp(p + ivec2(i, j), ivec2(0), mx), 0));
-                  xs[k] = v.x; ys[k] = v.y;
+                  ivec2 q = clamp(p + ivec2(i, j), ivec2(0), mx);
+                  vec2 v = decFlow(texelFetch(uFlow, q, 0));
+                  vs[k] = v; xs[k] = v.x; ys[k] = v.y;
+                  gs[k] = 0.5 * (texelFetch(uLA, q, 0).r + texelFetch(uLB, q, 0).r);
                   k++;
                 }
               }
-              o = encFlow(vec2(med9(xs), med9(ys)));
+              vec2 med = vec2(med9(xs), med9(ys));
+              vec2 acc = vec2(0.0); float ws = 0.0;
+              for (int i = 0; i < 9; i++) {
+                vec2 dv = vs[i] - med;
+                float dl = gs[i] - gs[4];
+                float w = exp(-dot(dv, dv) / 2.88) * exp(-dl * dl / 0.0128);
+                acc += vs[i] * w; ws += w;
+              }
+              o = encFlow(ws > 0.001 ? acc / ws : med);
+            }
+        """
+
+        // ماسک خام (0.0.22، ریسک هاله 0.0.23): اعتماد از خطای تطبیق
+        // متقارن و دیده‌شدن از واگرایی میدان حرکت؛ کانال b ریسک هالهٔ
+        // پس‌زمینهٔ روشن یکدست است (روشنایی بالا + بافت کم + مرز حرکت).
+        // آسمان ثابت گرادیان حرکت ندارد و ریسکش صفر می‌ماند. فرمول‌ها
+        // همان InterpBlend است
+        private const val FS_MASK = """
+            #version 300 es
+            precision highp float;
+            uniform sampler2D uLA;
+            uniform sampler2D uLB;
+            uniform sampler2D uFlow;
+            uniform sampler2D uOcc;
+            uniform float uOccOn;
+            uniform vec2 uTexel;
+            in vec2 vUv;
+            out vec4 o;
+            $FLOW_CODEC
+            void main() {
+              ivec2 p = ivec2(gl_FragCoord.xy);
+              ivec2 mx = textureSize(uFlow, 0) - 1;
+              vec2 f = decFlow(texelFetch(uFlow, p, 0));
+              vec2 fr = decFlow(texelFetch(uFlow, clamp(p + ivec2(1, 0), ivec2(0), mx), 0));
+              vec2 fl = decFlow(texelFetch(uFlow, clamp(p - ivec2(1, 0), ivec2(0), mx), 0));
+              vec2 fu = decFlow(texelFetch(uFlow, clamp(p + ivec2(0, 1), ivec2(0), mx), 0));
+              vec2 fd = decFlow(texelFetch(uFlow, clamp(p - ivec2(0, 1), ivec2(0), mx), 0));
+              float div = 0.5 * ((fr.x - fl.x) + (fu.y - fd.y));
+              float flowGrad = max(length(fr - fl), length(fu - fd)) * 0.5;
+              vec2 off = 0.5 * f * uTexel;
+              float residual = abs(texture(uLA, vUv - off).r - texture(uLB, vUv + off).r);
+              // بافت محلی و روشنایی میانگین دو فریم در همسایگی ۳×۳
+              float lumaMin = 1.0; float lumaMax = 0.0; float lumaSum = 0.0;
+              float gs[9];
+              int k = 0;
+              for (int j = -1; j <= 1; j++) {
+                for (int i = -1; i <= 1; i++) {
+                  ivec2 q = clamp(p + ivec2(i, j), ivec2(0), mx);
+                  float g = 0.5 * (texelFetch(uLA, q, 0).r + texelFetch(uLB, q, 0).r);
+                  gs[k++] = g;
+                  lumaMin = min(lumaMin, g);
+                  lumaMax = max(lumaMax, g);
+                  lumaSum += g;
+                }
+              }
+              float luma = lumaSum / 9.0;
+              float textureRange = lumaMax - lumaMin;
+              float bright = smoothstep(0.60, 0.85, luma);
+              float uniform_ = 1.0 - smoothstep(0.015, 0.09, textureRange);
+              float boundary = smoothstep(1.5, 6.0, flowGrad);
+              // کنتراست دوطرفهٔ لبه (0.0.25): اختلاف میانگین ستون چپ/راست
+              // و ردیف بالا/پایین؛ جسم تیره جلوی آسمان و جسم سفید جلوی
+              // پس‌زمینهٔ تیره هر دو لبهٔ پرکنتراست‌اند. فرمول همان
+              // InterpBlend.contrastRisk است
+              float edgeContrast = max(
+                abs((gs[2] + gs[5] + gs[8]) - (gs[0] + gs[3] + gs[6])) / 3.0,
+                abs((gs[6] + gs[7] + gs[8]) - (gs[0] + gs[1] + gs[2])) / 3.0);
+              float risk = max(bright * uniform_ * boundary,
+                boundary * smoothstep(0.08, 0.30, edgeContrast));
+              float conf = (1.0 - smoothstep(0.04, 0.16, residual)) * (1.0 - 0.78 * risk);
+              float gate = max(smoothstep(0.03, 0.12, residual), risk * 0.9);
+              float vis = clamp(div * 0.55, -1.0, 1.0) * gate;
+              // سازگاری رفت‌وبرگشت (خاموش): r یعنی پیکسل
+              // A در B دیده نمی‌شود (به A اعتماد کن)، g برعکس. جهت
+              // دیده‌شدن را از حدس واگرایی دقیق‌تر می‌کند و در نوار
+              // انسداد اعتماد ترکیب را کمتر می‌کند تا نمونه تک‌فریمی شود.
+              // uOccOn=0 یعنی جهت دیده‌شدن از واگرایی می‌آید
+              if (uOccOn > 0.5) {
+                vec2 occ = texture(uOcc, vUv).rg;
+                float occBad = max(occ.r, occ.g);
+                vis = clamp(vis + (occ.g - occ.r) * max(gate, occBad), -1.0, 1.0);
+                conf *= 1.0 - 0.55 * occBad * max(risk, gate);
+                risk = max(risk, occBad * boundary);
+              }
+              o = vec4(conf, vis * 0.5 + 0.5, risk, 1.0);
+            }
+        """
+
+        // گشادکردن ماسک (0.0.22، نوار جهت‌دار 0.0.25): هاله از تکسل بد
+        // پهن‌تر است ولی فقط در جهت حرکت؛ اعتماد کمینهٔ همسایگی ۳×۳ با
+        // میانگین نرم می‌شود و بعد ماسک در امتداد بردار حرکت، به پهنای
+        // اختلاف جابه‌جایی دو طرف مرز (InterpBlend.directionalBandWidth)،
+        // نمونه‌برداری می‌شود تا نوار انسداد در همان جهتی که ساخته
+        // می‌شود پوشیده شود. حلقهٔ یکدست ۵×۵ قبلی حذف شد: هم ارزان‌تر
+        // است (۹+۴ نمونه به‌جای ۲۵) هم ماسک را عمود بر حرکت پهن نمی‌کند.
+        // دیده‌شدن با وزن بدی و ریسک پخش می‌شود
+        private const val FS_MASK_DILATE = """
+            #version 300 es
+            precision highp float;
+            uniform sampler2D uMask;
+            uniform sampler2D uFlow;
+            uniform float uBandScale;
+            uniform vec2 uTexel;
+            in vec2 vUv;
+            out vec4 o;
+            $FLOW_CODEC
+            void main() {
+              ivec2 p = ivec2(gl_FragCoord.xy);
+              ivec2 mx = textureSize(uMask, 0) - 1;
+              float minConf = 1.0; float sumConf = 0.0;
+              float visAcc = 0.0; float badSum = 0.0;
+              float maxRisk = 0.0;
+              for (int j = -1; j <= 1; j++) {
+                for (int i = -1; i <= 1; i++) {
+                  vec4 m = texelFetch(uMask, clamp(p + ivec2(i, j), ivec2(0), mx), 0);
+                  minConf = min(minConf, m.r);
+                  sumConf += m.r;
+                  float bad = (1.0 - m.r) * (1.0 + m.b);
+                  visAcc += (m.g * 2.0 - 1.0) * bad;
+                  badSum += bad;
+                  maxRisk = max(maxRisk, m.b);
+                }
+              }
+              float conf = mix(minConf, sumConf / 9.0, 0.30);
+              // نوار جهت‌دار: گرادیان میدان از همسایه‌های چپ/راست و بالا/پایین
+              vec2 f = decFlow(texelFetch(uFlow, p, 0));
+              vec2 fr = decFlow(texelFetch(uFlow, clamp(p + ivec2(1, 0), ivec2(0), mx), 0));
+              vec2 fl = decFlow(texelFetch(uFlow, clamp(p - ivec2(1, 0), ivec2(0), mx), 0));
+              vec2 fu = decFlow(texelFetch(uFlow, clamp(p + ivec2(0, 1), ivec2(0), mx), 0));
+              vec2 fd = decFlow(texelFetch(uFlow, clamp(p - ivec2(0, 1), ivec2(0), mx), 0));
+              float flowGrad = max(length(fr - fl), length(fu - fd)) * 0.5;
+              float disp = length(f);
+              if (disp > 0.25 && flowGrad > 0.75) {
+                float band = clamp(max(flowGrad * 0.75, min(disp * 0.5, 2.5)), 1.0, 5.0)
+                  * uBandScale;
+                vec2 dir = f / disp;
+                for (int k = 0; k < 4; k++) {
+                  float t = (k == 0) ? -band : (k == 1) ? -band * 0.5 :
+                            (k == 2) ? band * 0.5 : band;
+                  float decay = abs(t) > band * 0.75 ? 0.7 : 0.85;
+                  vec4 m = texture(uMask, vUv + dir * t * uTexel);
+                  float w = smoothstep(0.20, 0.65, m.b) * decay;
+                  if (w > 0.0) {
+                    conf = min(conf, mix(1.0, m.r, w));
+                    float bad = (1.0 - m.r) * w * (1.0 + m.b);
+                    visAcc += (m.g * 2.0 - 1.0) * bad;
+                    badSum += bad;
+                    maxRisk = max(maxRisk, m.b * decay);
+                  }
+                }
+              }
+              float vis = badSum > 0.001 ? clamp(visAcc / badSum, -1.0, 1.0) : 0.0;
+              o = vec4(conf, vis * 0.5 + 0.5, maxRisk, 1.0);
+            }
+        """
+
+
+        // پر کردن جریان پس‌زمینه (0.0.24): پخش بردار تکسل‌های مطمئن به
+        // ناحیهٔ کم‌اعتماد/پرریسک در یک‌چهارم رزولوشن. بذر از اعتماد ماسک
+        // می‌آید و با ریسک هاله کم می‌شود؛ همسایه با شباهت روشنایی و
+        // اعتماد پر شدنش وزن می‌گیرد تا بردار از مرز لبه رد نشود.
+        // خروجی: rg=بردار (مقیاس ±۶۴ پیکسل)، b=اعتماد پر شدن،
+        // a=دیده‌شدن کدشده. فرمول بذر همان InterpBlend است
+        private const val FS_BG_FILL = """
+            #version 300 es
+            precision highp float;
+            uniform sampler2D uFlow;
+            uniform sampler2D uMask;
+            uniform sampler2D uPrev;
+            uniform sampler2D uLA;
+            uniform sampler2D uLB;
+            uniform float uFirst;
+            in vec2 vUv;
+            out vec4 o;
+            $FLOW_CODEC
+            vec2 encBg(vec2 f) { return clamp((f + 64.0) / 128.0, 0.0, 1.0); }
+            vec2 decBg(vec2 e) { return e * 128.0 - 64.0; }
+            void main() {
+              ivec2 p = ivec2(gl_FragCoord.xy);
+              ivec2 mx = textureSize(uFlow, 0) - 1;
+              vec4 mask = texture(uMask, vUv);
+              float seed = smoothstep(0.45, 0.85, mask.r) * (1.0 - 0.85 * mask.b);
+              vec2 own = decFlow(texelFetch(uFlow, p, 0));
+              // تکسل مطمئن و کم‌ریسک (0.0.25): بردار خودش بذر است و
+              // حلقهٔ همسایه‌ها لازم نیست؛ بیشتر تصویر همین است و هزینهٔ
+              // پر کردن فقط دور مرز حرکت خرج می‌شود
+              if (mask.r > 0.85 && mask.b < 0.10) {
+                o = vec4(encBg(own), clamp(seed, 0.0, 1.0), mask.g);
+                return;
+              }
+              float g0 = 0.5 * (texelFetch(uLA, p, 0).r + texelFetch(uLB, p, 0).r);
+              vec2 acc = own * seed;
+              float ws = seed;
+              float trust = seed;
+              for (int j = -1; j <= 1; j++) {
+                for (int i = -1; i <= 1; i++) {
+                  if (i == 0 && j == 0) continue;
+                  ivec2 q = clamp(p + ivec2(i, j), ivec2(0), mx);
+                  vec4 mq = texelFetch(uMask, q, 0);
+                  float seedQ = smoothstep(0.45, 0.85, mq.r) * (1.0 - 0.85 * mq.b);
+                  vec2 fq; float trustQ;
+                  if (uFirst > 0.5) {
+                    fq = decFlow(texelFetch(uFlow, q, 0));
+                    trustQ = seedQ;
+                  } else {
+                    vec4 prev = texelFetch(uPrev, q, 0);
+                    fq = decBg(prev.rg);
+                    trustQ = prev.b;
+                  }
+                  float gq = 0.5 * (texelFetch(uLA, q, 0).r + texelFetch(uLB, q, 0).r);
+                  float dl = (g0 - gq) * 8.0;
+                  float w = trustQ * exp(-dl * dl) / (1.0 + float(abs(i) + abs(j)));
+                  acc += fq * w;
+                  ws += w;
+                  trust = max(trust, trustQ * 0.82 * exp(-dl * dl * 0.5));
+                }
+              }
+              vec2 filled = ws > 0.001 ? acc / ws : own;
+              o = vec4(encBg(filled), clamp(trust, 0.0, 1.0), mask.g);
+            }
+        """
+
+        // آمار برش صحنه (0.0.22): هر خروجی میانگین بلوک خودش از سطح درشت
+        // است؛ r=خطای تطبیق، g=کسر بلوک بد، b/a=روشنایی میانگین A و B
+        private const val FS_STATS = """
+            #version 300 es
+            precision highp float;
+            uniform sampler2D uA;
+            uniform sampler2D uB;
+            uniform sampler2D uFlow;
+            uniform vec2 uSize;
+            in vec2 vUv;
+            out vec4 o;
+            $FLOW_CODEC
+            void main() {
+              ivec2 cell = ivec2(gl_FragCoord.xy);
+              ivec2 grid = ivec2(16, 9);
+              ivec2 sz = ivec2(uSize);
+              ivec2 start = cell * sz / grid;
+              ivec2 end = min((cell + 1) * sz / grid, sz);
+              vec4 acc = vec4(0.0);
+              float count = 0.0;
+              for (int y = 0; y < 24; y++) {
+                if (start.y + y >= end.y) break;
+                for (int x = 0; x < 24; x++) {
+                  if (start.x + x >= end.x) break;
+                  ivec2 p = start + ivec2(x, y);
+                  vec2 f = decFlow(texelFetch(uFlow, p, 0)) * 0.25;
+                  vec2 c = (vec2(p) + 0.5) / uSize;
+                  vec2 off = 0.5 * f / uSize;
+                  float la = texture(uA, c - off).r;
+                  float lb = texture(uB, c + off).r;
+                  float residual = abs(la - lb);
+                  acc += vec4(residual, step(0.18, residual),
+                              texelFetch(uA, p, 0).r, texelFetch(uB, p, 0).r);
+                  count += 1.0;
+                }
+              }
+              o = count > 0.0 ? clamp(acc / count, 0.0, 1.0) : vec4(0.0);
             }
         """
 
@@ -1129,32 +1896,37 @@ class FrameInterpolator(
             uniform sampler2D uFlow;
             uniform sampler2D uLA;
             uniform sampler2D uLB;
+            uniform sampler2D uMask;
+            uniform sampler2D uBg;
             uniform vec2 uFlowSize;
             uniform float uAlpha;
             in vec2 vUv;
             out vec4 o;
             $FLOW_CODEC
-            // edge-aware (joint bilateral) upsampling: corners whose luma
-            // differs from this pixel get little weight, so a background pixel
-            // does not inherit the foreground vector across an edge
+            // بزرگ‌کردن دوطرفهٔ مشترک میدان حرکت (0.0.24): همسایگی ۳×۳
+            // تکسل یک‌چهارم رزولوشن با وزن فاصلهٔ مکانی و شباهت روشنایی
+            // به فریم راهنما (فریم نزدیک‌تر در زمان)؛ تکسل آن‌طرف لبه وزن
+            // ناچیز می‌گیرد تا بردار جسم جلویی در پس‌زمینه پخش نشود.
+            // فرمول وزن همان InterpBlend.bilateralWeight است
             vec2 flowAt(vec2 uv, float g) {
               vec2 p = uv * uFlowSize - 0.5;
-              vec2 f = floor(p); vec2 t = p - f;
-              ivec2 i0 = ivec2(f);
+              vec2 base = floor(p);
               ivec2 mx = ivec2(uFlowSize) - 1;
               vec2 acc = vec2(0.0); float ws = 0.0;
-              for (int j = 0; j < 2; j++) {
-                for (int i = 0; i < 2; i++) {
-                  ivec2 q = clamp(i0 + ivec2(i, j), ivec2(0), mx);
-                  float w = (i == 0 ? 1.0 - t.x : t.x) * (j == 0 ? 1.0 - t.y : t.y);
-                  float gc = mix(texelFetch(uLA, q, 0).r, texelFetch(uLB, q, 0).r, uAlpha);
+              for (int j = -1; j <= 1; j++) {
+                for (int i = -1; i <= 1; i++) {
+                  vec2 c = base + vec2(float(i), float(j));
+                  ivec2 q = clamp(ivec2(c), ivec2(0), mx);
+                  vec2 dxy = p - c;
+                  float gc = uAlpha < 0.5 ? texelFetch(uLA, q, 0).r
+                                          : texelFetch(uLB, q, 0).r;
                   float d = (g - gc) * 12.0;
-                  w *= exp(-d * d) + 0.001;
+                  float w = exp(-dot(dxy, dxy) * 0.9) * (exp(-d * d) + 0.001);
                   acc += decFlow(texelFetch(uFlow, q, 0)) * w;
                   ws += w;
                 }
               }
-              return acc / ws;
+              return acc / max(ws, 0.0001);
             }
             void main() {
               if (uAlpha <= 0.0) { o = vec4(texture(uA, vUv).rgb, 1.0); return; }
@@ -1162,25 +1934,86 @@ class FrameInterpolator(
               ivec2 q = ivec2(vUv * uFlowSize);
               ivec2 mx = ivec2(uFlowSize) - 1;
               vec3 ga = texture(uA, vUv).rgb; vec3 gb = texture(uB, vUv).rgb;
-              float g = dot(mix(ga, gb, uAlpha), vec3(0.2126, 0.7152, 0.0722));
-              cand[0] = flowAt(vUv, g);
+              float g = dot(uAlpha < 0.5 ? ga : gb, vec3(0.2126, 0.7152, 0.0722));
+              // پیکسل مطمئن و کم‌ریسک (0.0.25) بزرگ‌کردن دوطرفهٔ ۳×۳
+              // لازم ندارد؛ بردار تکسل مرکزی کافی است و بودجهٔ رسم فقط
+              // دور لبه‌ها خرج می‌شود تا روانی 0.0.23 برگردد
+              vec4 maskEarly = texture(uMask, vUv);
+              cand[0] = (maskEarly.r > 0.75 && maskEarly.b < 0.15)
+                ? decFlow(texelFetch(uFlow, clamp(q, ivec2(0), mx), 0))
+                : flowAt(vUv, g);
               cand[1] = decFlow(texelFetch(uFlow, clamp(q + ivec2(2, 0), ivec2(0), mx), 0));
               cand[2] = decFlow(texelFetch(uFlow, clamp(q - ivec2(2, 0), ivec2(0), mx), 0));
               cand[3] = decFlow(texelFetch(uFlow, clamp(q + ivec2(0, 2), ivec2(0), mx), 0));
               cand[4] = decFlow(texelFetch(uFlow, clamp(q - ivec2(0, 2), ivec2(0), mx), 0));
-              cand[5] = vec2(0.0);
-              vec3 bestC = vec3(0.0);
+              vec4 bg = texture(uBg, vUv);
+              cand[5] = bg.rg * 128.0 - 64.0;
+              // ترکیب نامتقارن آگاه از دیده‌شدن (0.0.22): جایی که پس‌زمینه
+              // فقط در یک فریم هست، وزن فریم دیگر تقریباً صفر می‌شود
+              vec4 mask = texture(uMask, vUv);
+              float vis = mask.g * 2.0 - 1.0;
+              // ریسک هاله (0.0.23): حذف فریم اشتباه قوی‌تر می‌شود تا
+              // رنگ روشن آسمان روی لبهٔ جسم نیاید
+              float strength = 0.92 + 0.065 * mask.b;
+              float vA = 1.0 - max(vis, 0.0) * strength;
+              float vB = 1.0 - max(-vis, 0.0) * strength;
+              float wA = (1.0 - uAlpha) * vA;
+              float wB = uAlpha * vB;
+              float wSum = max(wA + wB, 0.0001);
+              wA /= wSum; wB /= wSum;
+              // هزینهٔ نامزدها با روشنایی یک‌چهارم رزولوشن سنجیده می‌شود
+              // (0.0.24) و فقط دو نامزد برتر تمام‌رزولوشن warp می‌شوند؛
+              // قبلاً هر شش نامزد دو نمونهٔ RGB تمام‌رزولوشن می‌گرفتند و
+              // رسم گلوگاه بود. بودجهٔ آزادشده خرج پر کردن پس‌زمینه و
+              // بزرگ‌کردن دوطرفهٔ ۳×۳ می‌شود
+              vec2 bestF = cand[0];
+              vec2 secondF = cand[0];
               float bestErr = 1e9;
+              float secondErr = 1e9;
               for (int k = 0; k < 6; k++) {
                 vec2 f = cand[k] / uFlowSize;
-                vec3 ca = texture(uA, vUv - uAlpha * f).rgb;
-                vec3 cb = texture(uB, vUv + (1.0 - uAlpha) * f).rgb;
-                vec3 dd = abs(ca - cb);
-                float err = dd.r + dd.g + dd.b + (k == 0 ? 0.0 : 0.01);
-                if (err < bestErr) { bestErr = err; bestC = mix(ca, cb, uAlpha); }
+                float la = texture(uLA, vUv - uAlpha * f).r;
+                float lb = texture(uLB, vUv + (1.0 - uAlpha) * f).r;
+                float err = abs(la - lb) * 3.0 + (k == 0 ? 0.0 : 0.01);
+                if (err < bestErr) {
+                  secondErr = bestErr; secondF = bestF;
+                  bestErr = err; bestF = cand[k];
+                } else if (err < secondErr) {
+                  secondErr = err; secondF = cand[k];
+                }
               }
-              vec3 warped = bestC;
-              float conf = 1.0 - smoothstep(0.06, 0.20, bestErr);
+              vec2 bf = bestF / uFlowSize;
+              vec3 bestC = texture(uA, vUv - uAlpha * bf).rgb * wA +
+                           texture(uB, vUv + (1.0 - uAlpha) * bf).rgb * wB;
+              vec2 sf = secondF / uFlowSize;
+              vec3 secondC = texture(uA, vUv - uAlpha * sf).rgb * wA +
+                             texture(uB, vUv + (1.0 - uAlpha) * sf).rgb * wB;
+              // ترکیب نرم دو نامزد برتر (0.0.22): لبهٔ تصمیم پاره و سوسوزن
+              // نمی‌شود؛ سهم نامزد دوم سقف دارد تا شبح ساخته نشود
+              float share = secondErr > 1e8 ? 0.0 :
+                0.30 * exp(-max(secondErr - bestErr, 0.0) / 0.045);
+              vec3 warped = mix(bestC, secondC, share);
+              // نمونه‌برداری تک‌فریمی با جریان پرشدهٔ پس‌زمینه (0.0.24):
+              // در نوار کم‌اعتماد/پرریسک که جهت دیده‌شدن معلوم است،
+              // پس‌زمینه فقط از فریمی می‌آید که در آن دیده می‌شود و با
+              // بردار خودش جابه‌جا می‌شود؛ فرمول قدرت همان InterpBlend است
+              float badness = max(1.0 - smoothstep(0.10, 0.70, mask.r), mask.b);
+              float fillStrength = badness *
+                smoothstep(0.15, 0.75, abs(vis)) * bg.b * 0.9;
+              if (fillStrength > 0.001) {
+                vec2 bgf = cand[5] / uFlowSize;
+                vec3 bgCol = vis > 0.0
+                  ? texture(uB, vUv + (1.0 - uAlpha) * bgf).rgb
+                  : texture(uA, vUv - uAlpha * bgf).rgb;
+                warped = mix(warped, bgCol, fillStrength);
+              }
+              // اعتماد رسم (0.0.25): در نوار پرریسک با جهت دیده‌شدن
+              // نامعلوم، برگشت به فریم نزدیک‌تر قوی‌تر است تا لبه تمیز
+              // بماند؛ فرمول همان InterpBlend.drawConfidence است
+              float uncertain = 1.0 - clamp(abs(vis), 0.0, 1.0);
+              float conf = (1.0 - smoothstep(0.06, 0.20, bestErr)) *
+                (0.15 + 0.85 * smoothstep(0.10, 0.70, mask.r)) *
+                clamp(1.0 - mask.b * (0.45 + 0.35 * uncertain), 0.0, 1.0);
               vec3 nearest = uAlpha < 0.5 ? ga : gb;
               o = vec4(mix(nearest, warped, conf), 1.0);
             }

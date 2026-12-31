@@ -27,6 +27,8 @@ object InterpModeUi {
         picker.alpha = if (enabled) 1f else 0.45f
         for (i in 0 until picker.childCount) picker.getChildAt(i).isEnabled = enabled
     }
+
+
 }
 
 /** کارت‌های انتخاب یکی از چند حالت با توضیح (0.0.18، مشترک فریم‌سازی و تیزی) */
