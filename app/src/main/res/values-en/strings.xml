@@ -652,4 +652,37 @@
     <string name="str_ed95e1b2ff6" formatted="false">"Internal resolution"</string>
     <string name="str_90ae73900ff" formatted="false">"Buffer"</string>
     <string name="str_a99b17a7e27" formatted="false">"approx."</string>
+    <string name="str_123f7a4a31b9" formatted="false">"Your playlists"</string>
+    <string name="str_3e53bd18e0f5" formatted="false">"Your albums"</string>
+    <string name="str_31d0109318fe" formatted="false">"See all"</string>
+    <string name="str_d5d80892fdf1" formatted="false">"Local stations"</string>
+    <string name="str_d9473af13d6d" formatted="false">"Smart mixes on your phone"</string>
+    <string name="str_e23559abdb73" formatted="false">"Favorites mix"</string>
+    <string name="str_d57e0bcdddac" formatted="false">"Recently added"</string>
+    <string name="str_2b05be5f0016" formatted="false">"Most played"</string>
+    <string name="str_4eaebc17365f" formatted="false">"Shuffle all"</string>
+    <string name="str_63ae3a45366c" formatted="false">"Your most played"</string>
+    <string name="str_26c5d0ace6d0" formatted="false">"Local chart • Based on your plays on this phone"</string>
+    <string name="str_9452f0de3860" formatted="false">"All songs"</string>
+    <string name="str_10979eaf9299" formatted="false">"Play this song"</string>
+    <string name="str_fa3480744985" formatted="false">"Latest album"</string>
+    <string name="str_0bd4b7baeebb" formatted="false">"Top songs"</string>
+    <string name="str_639f237b3e97" formatted="false">"Play all"</string>
+    <string name="str_8f1b82a14c93" formatted="false">"Add artist to favorites"</string>
+    <string name="str_b88bd7f28682" formatted="false">"Remove artist from favorites"</string>
+    <string name="str_625a9013f7b7" formatted="false">"Artist added to favorites"</string>
+    <string name="str_4debadc3035c" formatted="false">"Artist removed from favorites"</string>
+    <string name="str_47a9a3cd10f8" formatted="false">"Top 100 songs"</string>
+    <string name="str_12fe6963f44a" formatted="false">"Your most played • Local chart on this phone"</string>
+    <string name="str_4f32df31d874" formatted="false">"No plays recorded yet; ranking uses favorites and newest songs for now."</string>
+    <string name="str_cbc131383ab9" formatted="false">"Library"</string>
+    <string name="str_8ec6a04ed381" formatted="false">"Search"</string>
+    <string name="str_7678b785f8c5" formatted="false">"Shuffle"</string>
+    <string name="str_26a2bca440b2" formatted="false">"Repeat"</string>
+    <string name="str_0607202a1cef" formatted="false">"Infinity"</string>
+    <string name="str_5a67e7481422" formatted="false">"Shuffle on"</string>
+    <string name="str_a9ccf8b6ac63" formatted="false">"Shuffle off"</string>
+    <string name="str_a08d2bd8649e" formatted="false">"Repeat one (infinity) on"</string>
+    <string name="str_d77cb8371400" formatted="false">"Repeat one (infinity) is on; this song will repeat."</string>
+    <string name="str_1dda5e2f9123" formatted="false">"No more songs in the queue."</string>
 </resources>

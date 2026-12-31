@@ -1,0 +1,269 @@
+package com.vivlume.media
+
+import kotlin.random.Random
+
+/**
+ * منطق خالص چهار صفحهٔ موسیقی Liquid Glass (0.0.28): خانهٔ موسیقی با
+ * کارت‌های پلی‌لیست و ایستگاه‌های محلی، صفحهٔ هنرمند، صف پخش تمام‌صفحه
+ * و چارت محلی «پرپخش‌ترین‌های شما». همهٔ داده‌ها از کتابخانهٔ خود گوشی
+ * می‌آیند؛ هیچ دادهٔ ساختگی یا آنلاینی ساخته نمی‌شود. رسم در
+ * MusicActivity است و این فایل با تست واحد بررسی می‌شود.
+ */
+
+/** رتبه‌بندی چارت محلی: شمارش پخش، بعد علاقه‌مندی، بعد تازه‌افزوده */
+object ChartRanking {
+    const val MAX_ENTRIES = 100
+
+    fun rank(songs: List<Song>, playCounts: Map<Long, Int>,
+             favoriteIds: Set<Long>, limit: Int = MAX_ENTRIES): List<Song> {
+        if (limit <= 0) return emptyList()
+        return songs.sortedWith(
+            compareByDescending<Song> { playCounts[it.id] ?: 0 }
+                .thenByDescending { if (it.id in favoriteIds) 1 else 0 }
+                .thenByDescending { it.dateAddedSec }
+                .thenBy { it.title.lowercase() }
+                .thenBy { it.id }
+        ).take(limit)
+    }
+
+    /** آیا تا حالا پخشی برای این کتابخانه ثبت شده است؟ */
+    fun hasAnyPlay(songs: List<Song>, playCounts: Map<Long, Int>): Boolean =
+        songs.any { (playCounts[it.id] ?: 0) > 0 }
+}
+
+/** میکس‌های هوشمند محلی («ایستگاه‌های محلی» خانهٔ موسیقی) */
+object LocalMixes {
+    enum class Kind { FAVORITES, RECENT, MOST_PLAYED, SHUFFLE_ALL }
+
+    data class Mix(val kind: Kind, val songs: List<Song>)
+
+    const val MIX_SIZE = 50
+
+    /**
+     * فقط میکس‌های غیرخالی برمی‌گردند تا روی صفحه کارت بی‌کارکرد نباشد:
+     * علاقه‌مندی‌ها و پرپخش‌ترین‌ها وقتی داده‌ای ندارند حذف می‌شوند،
+     * تازه‌افزوده‌ها و پخش تصادفی همه با هر کتابخانهٔ غیرخالی هستند.
+     * ترتیب پخش تصادفی با [shuffleSeed] ساخته می‌شود تا تست‌پذیر باشد؛
+     * در رابط کاربری هنگام لمس کارت، بذر تازه داده می‌شود.
+     */
+    fun build(songs: List<Song>, favoriteIds: Set<Long>,
+              playCounts: Map<Long, Int>, shuffleSeed: Long = 0L): List<Mix> {
+        if (songs.isEmpty()) return emptyList()
+        val out = mutableListOf<Mix>()
+        val favorites = songs.filter { it.id in favoriteIds }
+        if (favorites.isNotEmpty()) out.add(Mix(Kind.FAVORITES,
+            ChartRanking.rank(favorites, playCounts, favoriteIds, MIX_SIZE)))
+        out.add(Mix(Kind.RECENT,
+            songs.sortedWith(compareByDescending<Song> { it.dateAddedSec }
+                .thenBy { it.title.lowercase() }).take(MIX_SIZE)))
+        val played = songs.filter { (playCounts[it.id] ?: 0) > 0 }
+        if (played.isNotEmpty()) out.add(Mix(Kind.MOST_PLAYED,
+            ChartRanking.rank(played, playCounts, favoriteIds, MIX_SIZE)))
+        out.add(Mix(Kind.SHUFFLE_ALL, shuffled(songs, shuffleSeed)))
+        return out
+    }
+
+    fun shuffled(songs: List<Song>, seed: Long): List<Song> =
+        songs.shuffled(Random(seed))
+}
+
+/** کارت‌های بزرگ خانهٔ موسیقی: پلی‌لیست واقعی، وگرنه آلبوم/علاقه‌مندی واقعی */
+object HomeCards {
+    enum class Kind { PLAYLIST, ALBUM, FAVORITES }
+
+    data class Card(val kind: Kind, val title: String, val songs: List<Song>,
+                    val playlist: Playlist? = null)
+
+    /**
+     * پلی‌لیست‌های غیرخالی کاربر جلوترند؛ اگر پلی‌لیستی ندارد (یا همه
+     * خالی‌اند) کارت آلبوم‌های برگزیده و در نبود آن‌ها کارت علاقه‌مندی‌ها
+     * می‌آید. کارت خالی هرگز ساخته نمی‌شود.
+     */
+    fun pick(playlists: List<Playlist>, songs: List<Song>,
+             favoriteIds: Set<Long>, max: Int = 8): List<Card> {
+        if (max <= 0 || songs.isEmpty()) return emptyList()
+        val byId = songs.associateBy { it.id }
+        val playlistCards = playlists.mapNotNull { p ->
+            val list = p.songIds.mapNotNull { byId[it] }
+            if (list.isEmpty()) null
+            else Card(Kind.PLAYLIST, p.name, list, p)
+        }
+        if (playlistCards.isNotEmpty()) return playlistCards.take(max)
+        val albumCards = FeaturedAlbums.pick(songs, favoriteIds, max)
+            .map { Card(Kind.ALBUM, it.title, it.songs) }
+        if (albumCards.isNotEmpty()) return albumCards
+        val favorites = songs.filter { it.id in favoriteIds }
+        return if (favorites.isEmpty()) emptyList()
+            else listOf(Card(Kind.FAVORITES, "", favorites))
+    }
+}
+
+/** صفحهٔ هنرمند: آهنگ‌های برتر و آخرین آلبوم از دادهٔ واقعی کتابخانه */
+object ArtistPageLogic {
+    data class Album(val title: String, val songs: List<Song>,
+                     val latestDateAddedSec: Long)
+
+    fun songsOfArtist(songs: List<Song>, artist: String): List<Song> =
+        songs.filter { it.artist == artist }
+
+    /** آهنگ‌های برتر هنرمند: همان رتبه‌بندی چارت روی آهنگ‌های خودش */
+    fun topSongs(artistSongs: List<Song>, playCounts: Map<Long, Int>,
+                 favoriteIds: Set<Long>, limit: Int = 5): List<Song> =
+        ChartRanking.rank(artistSongs, playCounts, favoriteIds, limit)
+
+    /** آخرین آلبوم هنرمند بر اساس تازه‌ترین آهنگ افزوده‌شدهٔ هر آلبوم */
+    fun latestAlbum(artistSongs: List<Song>): Album? =
+        artistSongs.filter { it.album.isNotBlank() }
+            .groupBy { it.album }
+            .map { (title, list) ->
+                Album(title,
+                    list.sortedWith(compareBy({ it.title.lowercase() }, { it.id })),
+                    list.maxOf { it.dateAddedSec })
+            }
+            .sortedWith(compareByDescending<Album> { it.latestDateAddedSec }
+                .thenBy { it.title.lowercase() })
+            .firstOrNull()
+
+    fun albumCount(artistSongs: List<Song>): Int =
+        artistSongs.map { it.album }.filter { it.isNotBlank() }.distinct().size
+
+    /** آهنگی که کاور بزرگ صفحهٔ هنرمند از آن گرفته می‌شود */
+    fun heroSong(artistSongs: List<Song>, playCounts: Map<Long, Int>,
+                 favoriteIds: Set<Long>): Song? =
+        latestAlbum(artistSongs)?.songs?.firstOrNull()
+            ?: topSongs(artistSongs, playCounts, favoriteIds, 1).firstOrNull()
+}
+
+/** صفحهٔ صف پخش: ادامهٔ پخش و حالت‌های تکرار/بی‌نهایت */
+object QueuePageLogic {
+    // هم‌مقدار با Player.REPEAT_MODE_OFF/ONE/ALL مدیا۳
+    const val REPEAT_OFF = 0
+    const val REPEAT_ONE = 1
+    const val REPEAT_ALL = 2
+
+    /**
+     * شاخص‌های «ادامهٔ پخش» بعد از آهنگ جاری؛ با تکرار همه، صف از اول
+     * ادامه پیدا می‌کند تا کاربر بداند بعد از آخر صف چه می‌آید.
+     */
+    fun upNextIndices(queueSize: Int, currentIndex: Int,
+                      repeatMode: Int): List<Int> {
+        if (queueSize <= 0 || currentIndex !in 0 until queueSize) return emptyList()
+        val after = (currentIndex + 1 until queueSize).toList()
+        return if (repeatMode == REPEAT_ALL) after + (0 until currentIndex).toList()
+            else after
+    }
+
+    /** دکمهٔ تکرار: خاموش ← همه ← یک آهنگ ← خاموش */
+    fun nextRepeatMode(current: Int): Int = when (current) {
+        REPEAT_OFF -> REPEAT_ALL
+        REPEAT_ALL -> REPEAT_ONE
+        else -> REPEAT_OFF
+    }
+
+    /** دکمهٔ بی‌نهایت: تکرار همین یک آهنگ را روشن/خاموش می‌کند */
+    fun infinityTarget(current: Int): Int =
+        if (current == REPEAT_ONE) REPEAT_OFF else REPEAT_ONE
+
+    /** نگاشت حالت تکرار پلیر به مقدار ذخیره‌شده در تنظیمات (۱=همه، ۲=یک) */
+    fun repeatPrefValue(repeatMode: Int): Int = when (repeatMode) {
+        REPEAT_ALL -> 1
+        REPEAT_ONE -> 2
+        else -> 0
+    }
+}
+
+/**
+ * شمارش پخش: هر شروع واقعی آهنگ یک بار شمرده می‌شود. مکث و ادامه،
+ * بافرشدن و قطع‌ووصل صدا دوباره نمی‌شمارند؛ تعویض آهنگ، پرش در صف و
+ * تکرار یک آهنگ (بی‌نهایت) هر کدام شروع تازه‌اند و شمرده می‌شوند.
+ * منطق در سرویس پخش اجرا می‌شود تا پخش از اعلان/هدست هم شمرده شود.
+ */
+class PlayCountTracker {
+    private var currentKey: String? = null
+    private var countedCurrent = false
+
+    /**
+     * گذار به آیتم تازه در پلیر (خودکار/پرش/تکرار/صف تازه).
+     * اگر قصد پخش هست همان لحظه شناسهٔ آهنگ برای شمارش برمی‌گردد،
+     * وگرنه با اولین شروع پخش شمرده می‌شود.
+     */
+    fun onTransition(songId: Long?, index: Int, playIntent: Boolean): Long? {
+        if (songId == null) {
+            currentKey = null; countedCurrent = false; return null
+        }
+        currentKey = "$index:$songId"
+        countedCurrent = false
+        return if (playIntent) countOnce(songId) else null
+    }
+
+    /** شروع/ادامهٔ پخش؛ ادامه بعد از مکث دوباره نمی‌شمارد */
+    fun onPlayStarted(songId: Long?, index: Int): Long? {
+        if (songId == null) return null
+        val key = "$index:$songId"
+        if (key != currentKey) {
+            currentKey = key; countedCurrent = false
+        }
+        return countOnce(songId)
+    }
+
+    /** پایان صف: پخش دوبارهٔ همان آهنگ شروع تازه حساب می‌شود */
+    fun onEnded() { countedCurrent = false }
+
+    private fun countOnce(songId: Long): Long? =
+        if (countedCurrent) null else { countedCurrent = true; songId }
+}
+
+/** کدک فایل شمارش پخش (JSON سادهٔ شناسه→شمارش)؛ خالص و تست‌پذیر */
+object PlayCountsCodec {
+    fun encode(counts: Map<Long, Int>): String =
+        counts.entries.filter { it.value > 0 }
+            .sortedBy { it.key }
+            .joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
+
+    fun decode(text: String): MutableMap<Long, Int> {
+        val out = mutableMapOf<Long, Int>()
+        val pair = Regex(""""(-?\d+)"\s*:\s*(\d+)""")
+        for (m in pair.findAll(text)) {
+            val id = m.groupValues[1].toLongOrNull() ?: continue
+            val count = m.groupValues[2].toIntOrNull() ?: continue
+            if (count > 0) out[id] = count
+        }
+        return out
+    }
+}
+
+/**
+ * رنگ کارت‌های گرادیانی و کارت قرمز چارت: هر ایستگاه گرادیان آن‌قدر
+ * تیره می‌شود که متن سفید رویش دست‌کم کنتراست ۴٫۵:۱ داشته باشد،
+ * در هر پالت و هر سه سبک رابط.
+ */
+object CardGradients {
+    /** قرمز تیرهٔ کارت چارت (متن سفید رویش کنتراست تضمین‌شده دارد) */
+    val CHART_RED_TOP: Int = 0xFF8F1020.toInt()
+    val CHART_RED_BOTTOM: Int = 0xFF5E0A14.toInt()
+
+    fun darkenForWhiteText(color: Int, minRatio: Double = 4.5): Int {
+        if (Contrast.ratio(0xFFFFFFFF.toInt(), color) >= minRatio) return color
+        var lo = 0f; var hi = 1f
+        repeat(24) {
+            val mid = (lo + hi) / 2
+            val c = blend(color, 0xFF000000.toInt(), mid)
+            if (Contrast.ratio(0xFFFFFFFF.toInt(), c) >= minRatio) hi = mid else lo = mid
+        }
+        return blend(color, 0xFF000000.toInt(), hi)
+    }
+
+    /**
+     * دو ایستگاه گرادیان کارت شمارهٔ [index] از رنگ‌های پالت جاری؛
+     * کارت‌ها با چرخش رنگ‌های هویت پالت از هم متمایز می‌شوند ولی
+     * خانوادهٔ رنگی همان پالت انتخابی کاربر می‌ماند.
+     */
+    fun stops(index: Int, paletteColors: List<Int>): Pair<Int, Int> {
+        val colors = paletteColors.ifEmpty { listOf(0xFF0E5A4D.toInt()) }
+        val base = colors[((index % colors.size) + colors.size) % colors.size]
+        val next = colors[(((index + 1) % colors.size) + colors.size) % colors.size]
+        val top = darkenForWhiteText(blend(base, next, 0.35f))
+        val bottom = darkenForWhiteText(blend(base, 0xFF000000.toInt(), 0.45f))
+        return top to bottom
+    }
+}

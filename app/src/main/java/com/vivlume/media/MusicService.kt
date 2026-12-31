@@ -96,9 +96,33 @@ class MusicService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        // شمارش پخش چارت محلی (0.0.28) در خود سرویس انجام می‌شود تا
+        // پخش از اعلان/هدست/صفحهٔ اصلی هم شمرده شود؛ مکث و ادامه
+        // دوباره نمی‌شمارد (PlayCountTracker)
+        val playStore = MusicStore(this)
+        val playTracker = PlayCountTracker()
+        fun countPlay(songId: Long?) {
+            if (songId != null) {
+                playStore.recordPlay(songId)
+                AppLog.i("Music", "شمارش پخش آهنگ $songId: ${playStore.playCount(songId)}")
+            }
+        }
         exo.addListener(object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 AppLog.w("Music", "خطای سرویس موسیقی: ${error.errorCodeName} ${error.message}")
+            }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                countPlay(playTracker.onTransition(
+                    mediaItem?.mediaId?.toLongOrNull(),
+                    exo.currentMediaItemIndex, exo.playWhenReady))
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) countPlay(playTracker.onPlayStarted(
+                    exo.currentMediaItem?.mediaId?.toLongOrNull(),
+                    exo.currentMediaItemIndex))
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) playTracker.onEnded()
             }
         })
         player = exo

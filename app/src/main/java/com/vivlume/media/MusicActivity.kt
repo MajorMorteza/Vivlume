@@ -54,6 +54,25 @@ class MusicActivity : Activity() {
     private lateinit var layoutButton: ImageView
     private lateinit var nowPlaying: FrameLayout
     private var nowPlayingOpen = false
+    // چهار صفحهٔ Liquid Glass (0.0.28): هنرمند، چارت محلی و صف پخش
+    // تمام‌صفحه روی کتابخانه باز می‌شوند؛ صف روی صفحهٔ در حال پخش است
+    private lateinit var artistPage: FrameLayout
+    private lateinit var chartPage: FrameLayout
+    private lateinit var queuePage: FrameLayout
+    private var artistPageOpen = false
+    private var chartPageOpen = false
+    private var queuePageOpen = false
+    private var artistPageName = ""
+    private var artistPageSongs: List<Song> = emptyList()
+    private var queuePageSig = ""
+    private var qSeek: SeekBar? = null
+    private var qPos: TextView? = null
+    private var qDur: TextView? = null
+    private var qSeeking = false
+    // بخش‌های خانهٔ موسیقی بالای لیست آهنگ‌ها کش می‌شوند تا اسکرول
+    // افقی کارت‌ها با هر بازسازی لیست از اول شروع نشود
+    private var homeSectionsView: LinearLayout? = null
+    private var homeSectionsSig = ""
     private var lyricsMode = false
     private var currentLrc: List<LrcLine> = emptyList()
     private var lrcForId: Long = -1
@@ -132,7 +151,10 @@ class MusicActivity : Activity() {
     @Deprecated("legacy")
     override fun onBackPressed() {
         when {
+            queuePageOpen -> closeQueuePage()
             nowPlayingOpen -> closeNowPlaying()
+            chartPageOpen -> closeChartPage()
+            artistPageOpen -> closeArtistPage()
             groupTitle != null -> {
                 groupTitle = null; renderTabs()
                 renderList(animate = true, fromXDp = if (L10n.isEn) -36f else 36f)
@@ -255,9 +277,7 @@ class MusicActivity : Activity() {
 
         adapter = MusicAdapter()
         listView = RecyclerView(this).apply {
-            layoutManager = if (prefs.musicLayoutMode == LibraryBrowse.LAYOUT_GRID)
-                GridLayoutManager(this@MusicActivity, 2)
-            else LinearLayoutManager(this@MusicActivity)
+            layoutManager = musicLayoutManager()
             adapter = this@MusicActivity.adapter
             layoutDirection = L10n.dir
             isVerticalScrollBarEnabled = false
@@ -291,8 +311,16 @@ class MusicActivity : Activity() {
         }
         frame.addView(bottomBox)
 
+        // ترتیب لایه‌ها: هنرمند/چارت زیر صفحهٔ در حال پخش‌اند تا پخش
+        // از آن‌ها رویشان باز شود؛ صف پخش روی صفحهٔ در حال پخش است
+        artistPage = FrameLayout(this).apply { visibility = View.GONE }
+        frame.addView(artistPage, FrameLayout.LayoutParams(-1, -1))
+        chartPage = FrameLayout(this).apply { visibility = View.GONE }
+        frame.addView(chartPage, FrameLayout.LayoutParams(-1, -1))
         nowPlaying = FrameLayout(this).apply { visibility = View.GONE }
         frame.addView(nowPlaying, FrameLayout.LayoutParams(-1, -1))
+        queuePage = FrameLayout(this).apply { visibility = View.GONE }
+        frame.addView(queuePage, FrameLayout.LayoutParams(-1, -1))
 
         setContentView(frame)
         refreshPlaybackUi()
@@ -337,12 +365,20 @@ class MusicActivity : Activity() {
             if (grid) "چینش موسیقی: دو ستونه" else "چینش موسیقی: لیست")
     }
 
+    /** چیدمان لیست؛ بخش‌های خانهٔ موسیقی در حالت گرید تمام‌عرض‌اند */
+    private fun musicLayoutManager(): RecyclerView.LayoutManager =
+        if (prefs.musicLayoutMode == LibraryBrowse.LAYOUT_GRID)
+            GridLayoutManager(this, 2).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int =
+                        if (::adapter.isInitialized && adapter.isHomeRow(position)) 2 else 1
+                }
+            }
+        else LinearLayoutManager(this)
+
     private fun applyLayoutManager() {
         if (!::listView.isInitialized) return
-        listView.layoutManager =
-            if (prefs.musicLayoutMode == LibraryBrowse.LAYOUT_GRID)
-                GridLayoutManager(this, 2)
-            else LinearLayoutManager(this)
+        listView.layoutManager = musicLayoutManager()
     }
 
     private fun toggleSearch() {
@@ -440,7 +476,10 @@ class MusicActivity : Activity() {
     private data class SongRow(val song: Song, val context: List<Song>) : Row()
     private data class GroupRow(val title: String, val subtitle: String,
                                 val iconRes: Int, val songs: List<Song>,
-                                val playlist: Playlist? = null) : Row()
+                                val playlist: Playlist? = null,
+                                val isArtist: Boolean = false) : Row()
+    /** بخش‌های خانهٔ موسیقی بالای لیست آهنگ‌ها (0.0.28) */
+    private object HomeRow : Row()
 
     private fun renderList(animate: Boolean = false, fromXDp: Float = 0f) {
         if (!::adapter.isInitialized) return
@@ -454,6 +493,9 @@ class MusicActivity : Activity() {
                 rows.addAll(list.map { SongRow(it, list) })
             }
             tab == 0 -> {
+                // خانهٔ موسیقی: بدون جستجو، بخش‌های کارت/ایستگاه/چارت
+                // بالای لیست آهنگ‌ها می‌آیند و با لیست اسکرول می‌شوند
+                if (searchQuery.isBlank() && songs.isNotEmpty()) rows.add(HomeRow)
                 val list = filtered(MusicSort.sort(songs, prefs.musicSort))
                 rows.addAll(list.map { SongRow(it, list) })
             }
@@ -471,7 +513,8 @@ class MusicActivity : Activity() {
                 .sortedBy { it.key.lowercase() }
                 .filter { searchQuery.isBlank() || it.key.contains(searchQuery, true) }
                 .forEach { (artist, list) -> rows.add(GroupRow(artist,
-                    "${list.size} آهنگ", R.drawable.ic_artist, list)) }
+                    "${list.size} آهنگ", R.drawable.ic_artist, list,
+                    isArtist = true)) }
             tab == 4 -> songs.groupBy { it.folder }.entries
                 .sortedBy { it.key.lowercase() }
                 .filter { searchQuery.isBlank() || it.key.contains(searchQuery, true) }
@@ -503,8 +546,10 @@ class MusicActivity : Activity() {
     private fun renderFeatured() {
         if (!::featuredBox.isInitialized) return
         val albums = FeaturedAlbums.pick(songs, store.favorites)
+        // 0.0.28: در زبانهٔ آهنگ‌ها بخش‌های خانهٔ موسیقی جای اسلایدر
+        // آلبوم برگزیده را گرفتند؛ اسلایدر در زبانهٔ آلبوم‌ها می‌ماند
         val show = groupTitle == null && searchQuery.isBlank() &&
-            (tab == 0 || tab == 2) && albums.size >= 2
+            tab == 2 && albums.size >= 2
         if (!show) {
             featuredBox.visibility = View.GONE
             featuredSignature = ""
@@ -742,6 +787,7 @@ class MusicActivity : Activity() {
     private inner class MusicAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         private var rows: List<Row> = emptyList()
         fun submit(r: List<Row>) { rows = r; notifyDataSetChanged() }
+        fun isHomeRow(position: Int): Boolean = rows.getOrNull(position) is HomeRow
         override fun getItemCount() = rows.size
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val v = LinearLayout(parent.context).apply {
@@ -760,6 +806,7 @@ class MusicActivity : Activity() {
                 } else bottomMargin = dp(6f)
             }
             when (val row = rows[position]) {
+                is HomeRow -> bindHomeSections(v)
                 is SongRow -> if (grid) bindSongGrid(v, row) else bindSong(v, row)
                 is GroupRow -> if (grid) bindGroupGrid(v, row) else bindGroup(v, row)
             }
@@ -872,6 +919,9 @@ class MusicActivity : Activity() {
             if (System.currentTimeMillis() < suppressRowClickUntil) return@setOnClickListener
             if (row.songs.isEmpty()) {
                 toast("این پلی‌لیست خالی است")
+            } else if (row.isArtist) {
+                // 0.0.28: هنرمند صفحهٔ تمام‌صفحهٔ خودش را دارد
+                openArtistPage(row.title, row.songs)
             } else {
                 groupTitle = row.title; groupSongs = row.songs
                 renderTabs()
@@ -978,6 +1028,7 @@ class MusicActivity : Activity() {
         v.setOnClickListener {
             if (System.currentTimeMillis() < suppressRowClickUntil) return@setOnClickListener
             if (row.songs.isEmpty()) toast("این پلی‌لیست خالی است")
+            else if (row.isArtist) openArtistPage(row.title, row.songs)
             else {
                 groupTitle = row.title; groupSongs = row.songs
                 renderTabs()
@@ -1015,6 +1066,1272 @@ class MusicActivity : Activity() {
             }.apply { layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f)) })
         }
         v.addView(subRow)
+    }
+
+    // ---------- خانهٔ موسیقی، هنرمند، چارت و صف پخش (0.0.28) ----------
+
+    private fun songCountLabel(n: Int): String =
+        if (L10n.isEn) "$n songs" else "$n آهنگ"
+
+    private fun playCountLabel(n: Int): String =
+        if (L10n.isEn) "$n plays" else "$n پخش"
+
+    /** شمارهٔ رتبه با رقم فارسی در رابط فارسی، مثل کانسپت چارت */
+    private fun rankLabel(rank: Int): String =
+        if (L10n.isEn) rank.toString()
+        else rank.toString().map { c -> '۰' + (c - '0') }.joinToString("")
+
+    private fun paletteCardColors(): List<Int> = listOf(
+        Palette.teal, Palette.mustard, Palette.tealBright,
+        Palette.petrolLight, Palette.mustardBright, Palette.tealGlow)
+
+    private fun glassCircleButton(iconRes: Int, sizeDp: Float, iconDp: Float,
+                                  tint: Int = Color.WHITE,
+                                  onClick: () -> Unit): ImageView =
+        iconButton(iconRes, sizeDp, iconDp, tint,
+            bg = ripple(this, roundedBg(0x59000000, 999f, this, Palette.glassBorder), 999f),
+            onClick = onClick).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        }
+
+    private fun openSearch() {
+        if (::searchField.isInitialized &&
+            searchField.visibility != View.VISIBLE) toggleSearch()
+        else if (::searchField.isInitialized) searchField.requestFocus()
+        if (::listView.isInitialized) listView.scrollToPosition(0)
+    }
+
+    private fun goToTab(target: Int) {
+        tab = target; groupTitle = null
+        renderTabs()
+        renderList(animate = true,
+            fromXDp = if (L10n.isEn) 36f else -36f)
+        listView.scrollToPosition(0)
+    }
+
+    private fun sectionHeader(title: String, subtitle: String? = null,
+                              actionTitle: String? = null,
+                              onAction: (() -> Unit)? = null): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(0, dp(6f), 0, dp(10f))
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+        }
+        row.addView(label(title, 17f, Palette.text, bold = true).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }.singleLineAutoSize(17f))
+        if (actionTitle != null && onAction != null) {
+            row.addView(label(actionTitle, 12.5f,
+                Contrast.ensure(Palette.tealGlow, Palette.petrolDeep),
+                bold = true).apply {
+                setPadding(dp(10f), dp(6f), dp(2f), dp(6f))
+                isClickable = true
+                Motion.pressable(this, 0.94f)
+                setOnClickListener { onAction() }
+            })
+        }
+        box.addView(row)
+        if (subtitle != null) box.addView(label(subtitle, 12.5f, Palette.textDim)
+            .apply { setPadding(0, dp(2f), 0, 0) })
+        return box
+    }
+
+    private fun horizontalCards(cards: List<View>): HorizontalScrollView {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = L10n.dir
+            setPadding(0, dp(2f), 0, dp(6f))
+        }
+        cards.forEachIndexed { i, card ->
+            (card.layoutParams as? LinearLayout.LayoutParams)?.apply {
+                if (i > 0) marginStart = dp(12f)
+            }
+            row.addView(card)
+        }
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutDirection = L10n.dir
+            clipToPadding = false
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { bottomMargin = dp(14f) }
+            addView(row)
+        }
+    }
+
+    /** کاور تمام‌کارت با محو گرادیانی؛ متن سفید رویش کنتراست دارد */
+    private fun cardCoverLayer(card: FrameLayout, song: Song?, radius: Float,
+                               iconRes: Int) {
+        val cover = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+            alpha = 0.5f
+            setImageDrawable(icon(iconRes, Color.WHITE))
+            setPadding(dp(44f), dp(44f), dp(44f), dp(44f))
+        }
+        card.addView(cover)
+        if (song != null) io.execute {
+            val bmp = CoverCache.get(this, song, dp(320f))
+            if (bmp != null) runOnUiThread {
+                cover.setPadding(0, 0, 0, 0)
+                cover.setImageBitmap(bmp)
+            }
+        }
+        card.addView(View(this).apply {
+            background = gradientBg(
+                intArrayOf(0x33000000, 0x00000000, 0xB3000000.toInt(),
+                    0xE6000000.toInt()),
+                radius, this@MusicActivity,
+                GradientDrawable.Orientation.TOP_BOTTOM)
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        })
+    }
+
+    private fun bindHomeSections(v: LinearLayout) {
+        v.orientation = LinearLayout.VERTICAL
+        v.setPadding(0, 0, 0, dp(4f))
+        val counts = store.playCountsSnapshot()
+        val signature = "${songs.size}|${store.playlists.joinToString(",") {
+            "${it.id}:${it.name}:${it.songIds.size}" }}|${store.favorites.hashCode()}|" +
+            "${counts.values.sum()}|${ChartRanking.rank(songs, counts, store.favorites, 1)
+                .firstOrNull()?.id}|${UiStyles.current}|${Palette.teal}|" +
+            "${Palette.isDark}|${L10n.isEn}"
+        val cached = homeSectionsView
+        if (cached != null && signature == homeSectionsSig) {
+            (cached.parent as? ViewGroup)?.removeView(cached)
+            v.addView(cached)
+            return
+        }
+        homeSectionsSig = signature
+        val sections = buildHomeSections(counts)
+        homeSectionsView = sections
+        v.addView(sections)
+        Motion.staggerIn(sections, fromYDp = 14f)
+    }
+
+    private fun buildHomeSections(counts: Map<Long, Int>): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+        }
+        // کارت‌های بزرگ پلی‌لیست واقعی کاربر (یا آلبوم/علاقه‌مندی واقعی)
+        val cards = HomeCards.pick(store.playlists, songs, store.favorites)
+        if (cards.isNotEmpty()) {
+            val firstKind = cards.first().kind
+            box.addView(sectionHeader(
+                when (firstKind) {
+                    HomeCards.Kind.PLAYLIST -> "پلی‌لیست‌های شما"
+                    HomeCards.Kind.ALBUM -> "آلبوم‌های شما"
+                    HomeCards.Kind.FAVORITES -> "علاقه‌مندی‌ها"
+                },
+                actionTitle = "مشاهده همه",
+                onAction = {
+                    goToTab(when (firstKind) {
+                        HomeCards.Kind.PLAYLIST -> 5
+                        HomeCards.Kind.ALBUM -> 2
+                        HomeCards.Kind.FAVORITES -> 1
+                    })
+                }))
+            box.addView(horizontalCards(cards.mapIndexed { i, card ->
+                homeBigCard(card, i)
+            }))
+        }
+        // ایستگاه‌های محلی: میکس‌های هوشمند واقعی روی گوشی
+        val mixes = LocalMixes.build(songs, store.favorites, counts,
+            shuffleSeed = System.currentTimeMillis())
+        if (mixes.isNotEmpty()) {
+            box.addView(sectionHeader("ایستگاه‌های محلی",
+                subtitle = "میکس‌های هوشمند روی گوشی تو"))
+            box.addView(horizontalCards(mixes.mapIndexed { i, mix ->
+                stationCard(mix, i + 2)
+            }))
+        }
+        // ورودی چارت محلی
+        box.addView(chartEntryCard())
+        box.addView(sectionHeader("همهٔ آهنگ‌ها"))
+        return box
+    }
+
+    private fun homeBigCard(card: HomeCards.Card, index: Int): FrameLayout {
+        val radius = WinUi.radiusFor(20f)
+        val stops = CardGradients.stops(index, paletteCardColors())
+        val frame = FrameLayout(this).apply {
+            background = gradientBg(intArrayOf(stops.first, stops.second),
+                radius, this@MusicActivity)
+                .apply { setStroke(dp(1f), Palette.glassBorder) }
+            clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            elevation = dp(8f).toFloat()
+            layoutParams = LinearLayout.LayoutParams(dp(158f), dp(200f))
+            isClickable = true
+            Motion.pressable(this, 0.97f)
+            setOnClickListener { openHomeCard(card) }
+        }
+        cardCoverLayer(frame, card.songs.firstOrNull(), radius,
+            when (card.kind) {
+                HomeCards.Kind.PLAYLIST -> R.drawable.ic_playlist
+                HomeCards.Kind.ALBUM -> R.drawable.ic_album
+                HomeCards.Kind.FAVORITES -> R.drawable.ic_heart
+            })
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(dp(14f), 0, dp(14f), dp(12f))
+            layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        }
+        val title = if (card.kind == HomeCards.Kind.FAVORITES)
+            L10n.t("علاقه‌مندی‌ها") else card.title
+        bottom.addView(label(title, 19f, Color.WHITE, bold = true,
+            translate = false).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setLineSpacing(0f, 1.15f)
+        })
+        val subtitle = when (card.kind) {
+            HomeCards.Kind.ALBUM ->
+                "${card.songs.firstOrNull()?.artist ?: ""} • ${songCountLabel(card.songs.size)}"
+            else -> songCountLabel(card.songs.size)
+        }
+        bottom.addView(label(subtitle, 12.5f,
+            Contrast.ensure(Color.parseColor("#E8F2F0"), stops.second),
+            translate = false).singleLineAutoSize())
+        val playRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(0, dp(9f), 0, 0)
+        }
+        playRow.addView(iconButton(R.drawable.ic_play, 46f, 25f, Palette.ink,
+            bg = ripple(this, roundedBg(Palette.mustardBright, 999f, this), 999f)) {
+            MusicPlayer.playQueue(this, card.songs, 0)
+            openNowPlaying(frame)
+        }.apply {
+            contentDescription = L10n.t("پخش")
+            layoutParams = LinearLayout.LayoutParams(dp(46f), dp(46f))
+        })
+        bottom.addView(playRow)
+        frame.addView(bottom)
+        return frame
+    }
+
+    private fun openHomeCard(card: HomeCards.Card) {
+        when (card.kind) {
+            HomeCards.Kind.PLAYLIST -> {
+                tab = 5; groupTitle = card.title; groupSongs = card.songs
+            }
+            HomeCards.Kind.ALBUM -> {
+                tab = 2; groupTitle = card.title; groupSongs = card.songs
+            }
+            HomeCards.Kind.FAVORITES -> {
+                tab = 1; groupTitle = null
+            }
+        }
+        renderTabs()
+        renderList(animate = true, fromXDp = if (L10n.isEn) 36f else -36f)
+        listView.scrollToPosition(0)
+    }
+
+    private fun stationCard(mix: LocalMixes.Mix, index: Int): FrameLayout {
+        val radius = WinUi.radiusFor(20f)
+        val stops = CardGradients.stops(index, paletteCardColors())
+        val title = when (mix.kind) {
+            LocalMixes.Kind.FAVORITES -> "میکس علاقه‌مندی‌ها"
+            LocalMixes.Kind.RECENT -> "تازه‌افزوده‌ها"
+            LocalMixes.Kind.MOST_PLAYED -> "پرپخش‌ترین‌ها"
+            LocalMixes.Kind.SHUFFLE_ALL -> "پخش تصادفی همه"
+        }
+        val iconRes = when (mix.kind) {
+            LocalMixes.Kind.FAVORITES -> R.drawable.ic_heart
+            LocalMixes.Kind.RECENT -> R.drawable.ic_history
+            LocalMixes.Kind.MOST_PLAYED -> R.drawable.ic_music
+            LocalMixes.Kind.SHUFFLE_ALL -> R.drawable.ic_shuffle
+        }
+        fun playMix(frame: View) {
+            val queue = if (mix.kind == LocalMixes.Kind.SHUFFLE_ALL)
+                LocalMixes.shuffled(songs, System.currentTimeMillis())
+            else mix.songs
+            if (queue.isEmpty()) return
+            MusicPlayer.playQueue(this, queue, 0)
+            openNowPlaying(frame)
+        }
+        val frame = FrameLayout(this).apply {
+            background = gradientBg(intArrayOf(stops.first, stops.second),
+                radius, this@MusicActivity)
+                .apply { setStroke(dp(1f), Palette.glassBorder) }
+            clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            elevation = dp(8f).toFloat()
+            layoutParams = LinearLayout.LayoutParams(dp(138f), dp(158f))
+            isClickable = true
+            contentDescription = L10n.t(title)
+            Motion.pressable(this, 0.97f)
+            setOnClickListener { playMix(this) }
+        }
+        cardCoverLayer(frame, mix.songs.firstOrNull(), radius, iconRes)
+        frame.addView(ImageView(this).apply {
+            setImageDrawable(icon(iconRes, Color.WHITE))
+            background = roundedBg(0x59000000, 999f, this@MusicActivity,
+                Palette.glassBorder)
+            setPadding(dp(10f), dp(10f), dp(10f), dp(10f))
+            layoutParams = FrameLayout.LayoutParams(dp(42f), dp(42f),
+                Gravity.TOP or if (L10n.isEn) Gravity.START else Gravity.END)
+                .apply { setMargins(dp(12f), dp(12f), dp(12f), 0) }
+        })
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(dp(13f), 0, dp(13f), dp(12f))
+            layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        }
+        bottom.addView(label(title, 16f, Color.WHITE, bold = true).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setLineSpacing(0f, 1.15f)
+        })
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(0, dp(7f), 0, 0)
+        }
+        row.addView(label(songCountLabel(mix.songs.size), 12.5f,
+            Contrast.ensure(Color.parseColor("#E8F2F0"), stops.second),
+            translate = false).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }.singleLineAutoSize())
+        row.addView(iconButton(R.drawable.ic_play, 40f, 22f, Palette.ink,
+            bg = ripple(this, roundedBg(Color.WHITE, 999f, this), 999f)) {
+            playMix(frame)
+        }.apply {
+            contentDescription = L10n.t("پخش")
+            layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
+        })
+        bottom.addView(row)
+        frame.addView(bottom)
+        return frame
+    }
+
+    private fun chartEntryCard(): LinearLayout {
+        val radius = WinUi.radiusFor(20f)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+            background = ripple(this@MusicActivity,
+                gradientBg(intArrayOf(CardGradients.CHART_RED_TOP,
+                    CardGradients.CHART_RED_BOTTOM), radius, this@MusicActivity)
+                    .apply { setStroke(dp(1f), Palette.glassBorder) }, radius)
+            elevation = dp(8f).toFloat()
+            setPadding(dp(16f), dp(14f), dp(12f), dp(14f))
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { bottomMargin = dp(16f) }
+            isClickable = true
+            Motion.pressable(this, 0.98f)
+            setOnClickListener { openChartPage() }
+        }
+        card.addView(ImageView(this).apply {
+            setImageDrawable(icon(R.drawable.ic_music, Color.WHITE))
+            background = roundedBg(0x40FFFFFF, 999f, this@MusicActivity,
+                Palette.glassBorder)
+            setPadding(dp(13f), dp(13f), dp(13f), dp(13f))
+            layoutParams = LinearLayout.LayoutParams(dp(52f), dp(52f))
+                .apply { marginEnd = dp(13f) }
+        })
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        texts.addView(label("پرپخش‌ترین‌های شما", 17f, Color.WHITE, bold = true)
+            .singleLineAutoSize(17f))
+        texts.addView(label("چارت محلی • بر اساس پخش‌های خودت روی این گوشی",
+            12.5f, Contrast.ensure(Color.parseColor("#FFD9DC"),
+                CardGradients.CHART_RED_BOTTOM)).apply {
+            maxLines = 2
+            setPadding(0, dp(3f), 0, 0)
+        })
+        card.addView(texts)
+        card.addView(ImageView(this).apply {
+            setImageDrawable(icon(R.drawable.ic_chevron, Color.WHITE))
+            layoutParams = LinearLayout.LayoutParams(dp(22f), dp(22f))
+        })
+        return card
+    }
+
+    /**
+     * ردیف آهنگ صفحه‌های هنرمند/چارت/صف؛ روی کارت قرمز متن سفید و
+     * روی شیشهٔ کتابخانه رنگ پالت، هر دو با کنتراست تضمین‌شده.
+     */
+    private fun pageSongRow(song: Song, context: List<Song>, subtitle: String,
+                            rank: Int? = null, onRedCard: Boolean = false,
+                            showFavorite: Boolean = false,
+                            showPlayButton: Boolean = false,
+                            showDuration: Boolean = false,
+                            onTap: (() -> Unit)? = null): LinearLayout {
+        val isCurrent = MusicPlayer.currentSong()?.id == song.id
+        val titleColor = when {
+            onRedCard -> Color.WHITE
+            isCurrent -> Contrast.ensure(Palette.mustardBright, Palette.petrolDeep)
+            else -> Palette.text
+        }
+        val subColor = if (onRedCard)
+            Contrast.ensure(Color.parseColor("#FFD9DC"), CardGradients.CHART_RED_TOP)
+        else Palette.textDim
+        lateinit var row: LinearLayout
+        row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+            background = ripple(this@MusicActivity,
+                when {
+                    onRedCard && isCurrent ->
+                        roundedBg(0x40FFFFFF, WinUi.CARD_RADIUS, this@MusicActivity,
+                            Palette.glassBorder)
+                    onRedCard ->
+                        roundedBg(0x1FFFFFFF, WinUi.CARD_RADIUS, this@MusicActivity)
+                    isCurrent -> roundedBg(withAlpha(Palette.teal, 0x66),
+                        WinUi.CARD_RADIUS, this@MusicActivity)
+                    else -> glassBg(this@MusicActivity)
+                }, WinUi.CARD_RADIUS)
+            setPadding(dp(10f), dp(8f), dp(8f), dp(8f))
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { bottomMargin = dp(7f) }
+            isClickable = true
+            Motion.pressable(this, 0.98f)
+            setOnClickListener {
+                if (onTap != null) onTap()
+                else {
+                    MusicPlayer.playQueue(this@MusicActivity, context,
+                        context.indexOfFirst { it.id == song.id }.coerceAtLeast(0))
+                    openNowPlaying(row)
+                }
+            }
+            setOnLongClickListener { songMenu(song); true }
+        }
+        if (rank != null) row.addView(label(rankLabel(rank), 15f,
+            if (onRedCard) Color.WHITE
+            else Contrast.ensure(Palette.mustardBright, Palette.petrolDeep),
+            bold = true, translate = false).apply {
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(30f), -2)
+        })
+        row.addView(coverView(song, 48f))
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPaddingRelative(dp(12f), 0, dp(8f), 0)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        texts.addView(label(song.title, 14.5f, titleColor, bold = isCurrent,
+            translate = false).singleLineAutoSize())
+        texts.addView(label(subtitle, 12.5f, subColor, translate = false)
+            .singleLineAutoSize())
+        if (isCurrent) texts.addView(rowProgressBar())
+        row.addView(texts)
+        if (isCurrent) row.addView(nowPlayingIndicator())
+        if (showDuration) row.addView(label(TimeFmt.format(song.durationMs),
+            12f, subColor, translate = false).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(4f), 0, dp(4f), 0)
+        })
+        if (showFavorite) {
+            val fav = store.favorites.contains(song.id)
+            lateinit var favBtn: ImageView
+            favBtn = iconButton(R.drawable.ic_heart, 40f, 20f,
+                if (fav) Color.parseColor("#FF6B81")
+                else if (onRedCard) Color.WHITE else Palette.textFaint,
+                bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
+                store.toggleFavorite(song.id)
+                favBtn.setImageDrawable(icon(R.drawable.ic_heart,
+                    if (store.favorites.contains(song.id))
+                        Color.parseColor("#FF6B81")
+                    else if (onRedCard) Color.WHITE else Palette.textFaint))
+                Motion.pop(favBtn, 1.35f)
+                homeSectionsSig = ""
+            }.apply { layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f)) }
+            row.addView(favBtn)
+        }
+        if (showPlayButton) {
+            row.addView(iconButton(
+                if (isCurrent && MusicPlayer.player?.isPlaying == true)
+                    R.drawable.ic_pause else R.drawable.ic_play,
+                42f, 22f, Color.WHITE,
+                bg = ripple(this, roundedBg(0x40FFFFFF, 999f, this,
+                    Palette.glassBorder), 999f)) {
+                if (isCurrent) MusicPlayer.togglePlayPause()
+                else {
+                    MusicPlayer.playQueue(this, context,
+                        context.indexOfFirst { it.id == song.id }.coerceAtLeast(0))
+                    openNowPlaying(row)
+                }
+            }.apply {
+                contentDescription = L10n.t("پخش این آهنگ")
+                layoutParams = LinearLayout.LayoutParams(dp(42f), dp(42f))
+            })
+        }
+        return row
+    }
+
+    // ---------- صفحهٔ هنرمند تمام‌صفحهٔ سینمایی ----------
+
+    private fun openArtistPage(name: String, artistSongs: List<Song>) {
+        artistPageName = name
+        artistPageSongs = artistSongs
+        artistPageOpen = true
+        buildArtistPage()
+        artistPage.visibility = View.VISIBLE
+        Motion.fadeSlideIn(artistPage, fromYDp = 30f, dur = 340, fromScale = 0.98f)
+        refreshPlaybackUi()
+        AppLog.i("Music", "صفحهٔ هنرمند باز شد: $name (${artistSongs.size} آهنگ)")
+    }
+
+    private fun closeArtistPage() {
+        if (!artistPageOpen) return
+        artistPageOpen = false
+        Motion.fadeSlideOut(artistPage, toYDp = 24f, dur = 220) {
+            artistPage.visibility = View.GONE
+        }
+        refreshPlaybackUi()
+    }
+
+    private fun buildArtistPage() {
+        val name = artistPageName
+        val artistSongs = artistPageSongs
+        val counts = store.playCountsSnapshot()
+        artistPage.removeAllViews()
+        artistPage.background = screenBg(this)
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+        }
+        col.applyNavBarBottomPadding(dp(30f))
+        scroll.addView(col)
+        artistPage.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+
+        // قهرمان سینمایی: کاور بزرگ از آلبوم‌های خود هنرمند + اسکریم
+        val hero = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dp(404f))
+            background = gradientBg(
+                intArrayOf(CardGradients.darkenForWhiteText(Palette.teal),
+                    Palette.ink),
+                0f, this@MusicActivity, GradientDrawable.Orientation.TOP_BOTTOM)
+        }
+        val heroSong = ArtistPageLogic.heroSong(artistSongs, counts, store.favorites)
+        val heroCover = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+            setImageDrawable(icon(R.drawable.ic_artist, Palette.mustardBright))
+            setPadding(dp(110f), dp(110f), dp(110f), dp(110f))
+        }
+        hero.addView(heroCover)
+        if (heroSong != null) io.execute {
+            val bmp = CoverCache.get(this, heroSong, dp(720f))
+            if (bmp != null) runOnUiThread {
+                if (artistPageOpen && artistPageName == name) {
+                    heroCover.setPadding(0, 0, 0, 0)
+                    heroCover.setImageBitmap(bmp)
+                }
+            }
+        }
+        hero.addView(View(this).apply {
+            background = gradientBg(
+                intArrayOf(0x80000000.toInt(), 0x00000000, 0x66000000,
+                    0xF2000000.toInt()),
+                0f, this@MusicActivity, GradientDrawable.Orientation.TOP_BOTTOM)
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        })
+        hero.addView(glassCircleButton(R.drawable.ic_arrow_back, 46f, 24f) {
+            closeArtistPage()
+        }.apply {
+            contentDescription = L10n.t("بازگشت")
+            layoutParams = FrameLayout.LayoutParams(dp(46f), dp(46f),
+                Gravity.TOP or if (L10n.isEn) Gravity.START else Gravity.END)
+                .apply { setMargins(dp(16f), dp(16f), dp(16f), 0) }
+        })
+        val heroBottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(dp(20f), 0, dp(20f), dp(20f))
+            layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        }
+        heroBottom.addView(label(name, 34f, Color.WHITE, bold = true,
+            translate = false).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setLineSpacing(0f, 1.15f)
+        })
+        val albums = ArtistPageLogic.albumCount(artistSongs)
+        heroBottom.addView(label(
+            if (L10n.isEn) "${artistSongs.size} songs • $albums albums"
+            else "${artistSongs.size} آهنگ • $albums آلبوم",
+            13.5f, Contrast.ensure(Color.parseColor("#E8F2F0"), Color.BLACK),
+            translate = false).apply { setPadding(0, dp(5f), 0, 0) })
+        val heroActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(0, dp(16f), 0, 0)
+        }
+        val sortedAll = MusicSort.sort(artistSongs, MusicSort.ALBUM)
+        heroActions.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = L10n.dir
+            background = ripple(this@MusicActivity,
+                roundedBg(Palette.mustardBright, 999f, this@MusicActivity), 999f)
+            minimumHeight = dp(56f)
+            setPadding(dp(22f), dp(12f), dp(22f), dp(12f))
+            isClickable = true
+            Motion.pressable(this, 0.95f)
+            setOnClickListener {
+                MusicPlayer.playQueue(this@MusicActivity, sortedAll, 0)
+                openNowPlaying(hero)
+            }
+            addView(ImageView(this@MusicActivity).apply {
+                setImageDrawable(icon(R.drawable.ic_play, Palette.ink))
+                layoutParams = LinearLayout.LayoutParams(dp(26f), dp(26f))
+                    .apply { marginEnd = dp(9f) }
+            })
+            addView(label("پخش همه", 16f, Palette.ink, bold = true))
+        })
+        val artistFav = store.favoriteArtists.contains(name)
+        lateinit var favArtistBtn: ImageView
+        favArtistBtn = glassCircleButton(R.drawable.ic_heart, 56f, 27f,
+            if (artistFav) Color.parseColor("#FF6B81") else Color.WHITE) {
+            val now = store.toggleFavoriteArtist(name)
+            favArtistBtn.setImageDrawable(icon(R.drawable.ic_heart,
+                if (now) Color.parseColor("#FF6B81") else Color.WHITE))
+            favArtistBtn.contentDescription = L10n.t(
+                if (now) "حذف هنرمند از علاقه‌مندی‌ها"
+                else "افزودن هنرمند به علاقه‌مندی‌ها")
+            Motion.pop(favArtistBtn, 1.35f)
+            toast(if (now) "هنرمند به علاقه‌مندی‌ها اضافه شد"
+                else "هنرمند از علاقه‌مندی‌ها حذف شد")
+        }.apply {
+            contentDescription = L10n.t(
+                if (artistFav) "حذف هنرمند از علاقه‌مندی‌ها"
+                else "افزودن هنرمند به علاقه‌مندی‌ها")
+            layoutParams = LinearLayout.LayoutParams(dp(56f), dp(56f))
+                .apply { marginStart = dp(14f) }
+        }
+        heroActions.addView(favArtistBtn)
+        heroBottom.addView(heroActions)
+        hero.addView(heroBottom)
+        col.addView(hero)
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(dp(16f), dp(18f), dp(16f), 0)
+        }
+        col.addView(content)
+
+        // کارت آخرین آلبوم
+        val latest = ArtistPageLogic.latestAlbum(artistSongs)
+        if (latest != null) {
+            content.addView(sectionHeader("آخرین آلبوم"))
+            lateinit var albumCard: LinearLayout
+            albumCard = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = L10n.dir
+                background = ripple(this@MusicActivity,
+                    glassBg(this@MusicActivity, WinUi.SHEET_RADIUS),
+                    WinUi.SHEET_RADIUS)
+                setPadding(dp(14f), dp(12f), dp(10f), dp(12f))
+                layoutParams = LinearLayout.LayoutParams(-1, -2)
+                    .apply { bottomMargin = dp(18f) }
+                isClickable = true
+                Motion.pressable(this, 0.98f)
+                setOnClickListener {
+                    closeArtistPage()
+                    tab = 2; groupTitle = latest.title; groupSongs = latest.songs
+                    renderTabs()
+                    renderList(animate = true,
+                        fromXDp = if (L10n.isEn) 36f else -36f)
+                }
+            }
+            latest.songs.firstOrNull()?.let { albumCard.addView(coverView(it, 64f)) }
+            val albumTexts = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPaddingRelative(dp(13f), 0, dp(8f), 0)
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+            albumTexts.addView(label(latest.title, 16f, Palette.text, bold = true,
+                translate = false).singleLineAutoSize(16f))
+            albumTexts.addView(label(
+                "$name • ${songCountLabel(latest.songs.size)}",
+                12.5f, Palette.textDim, translate = false).singleLineAutoSize())
+            albumCard.addView(albumTexts)
+            albumCard.addView(iconButton(R.drawable.ic_play, 48f, 26f, Palette.ink,
+                bg = ripple(this, roundedBg(Palette.mustardBright, 999f, this), 999f)) {
+                MusicPlayer.playQueue(this, latest.songs, 0)
+                openNowPlaying(albumCard)
+            }.apply {
+                contentDescription = L10n.t("پخش آلبوم")
+                layoutParams = LinearLayout.LayoutParams(dp(48f), dp(48f))
+            })
+            content.addView(albumCard)
+        }
+
+        // آهنگ‌های برتر هنرمند
+        val top = ArtistPageLogic.topSongs(artistSongs, counts, store.favorites)
+        if (top.isNotEmpty()) {
+            content.addView(sectionHeader("آهنگ‌های برتر"))
+            top.forEachIndexed { i, song ->
+                val plays = counts[song.id] ?: 0
+                content.addView(pageSongRow(song, top,
+                    subtitle = song.album +
+                        if (plays > 0) " • ${playCountLabel(plays)}" else "",
+                    rank = i + 1, showFavorite = true))
+            }
+        }
+
+        // همهٔ آهنگ‌های هنرمند
+        content.addView(sectionHeader("همهٔ آهنگ‌ها").apply {
+            setPadding(0, dp(14f), 0, dp(10f))
+        })
+        for (song in sortedAll) {
+            content.addView(pageSongRow(song, sortedAll,
+                subtitle = "${song.album} • ${TimeFmt.format(song.durationMs)}",
+                showFavorite = true))
+        }
+    }
+
+    // ---------- چارت محلی «پرپخش‌ترین‌های شما» ----------
+
+    private fun openChartPage() {
+        chartPageOpen = true
+        buildChartPage()
+        chartPage.visibility = View.VISIBLE
+        Motion.fadeSlideIn(chartPage, fromYDp = 30f, dur = 340, fromScale = 0.98f)
+        refreshPlaybackUi()
+        AppLog.i("Music", "چارت محلی باز شد")
+    }
+
+    private fun closeChartPage() {
+        if (!chartPageOpen) return
+        chartPageOpen = false
+        Motion.fadeSlideOut(chartPage, toYDp = 24f, dur = 220) {
+            chartPage.visibility = View.GONE
+        }
+        refreshPlaybackUi()
+    }
+
+    private fun chartNavCell(iconRes: Int, title: String, active: Boolean,
+                             onClick: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = L10n.dir
+            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
+            isClickable = true
+            contentDescription = L10n.t(title)
+            Motion.pressable(this, 0.94f)
+            setOnClickListener { Motion.pop(this, 1.06f); onClick() }
+            addView(ImageView(this@MusicActivity).apply {
+                setImageDrawable(icon(iconRes,
+                    if (active) Contrast.ensure(Palette.mustardBright,
+                        Palette.petrolDeep) else Palette.text))
+                layoutParams = LinearLayout.LayoutParams(dp(23f), dp(23f))
+            })
+            addView(label(title, 11.5f,
+                if (active) Contrast.ensure(Palette.mustardBright,
+                    Palette.petrolDeep) else Palette.text,
+                bold = active).apply {
+                maxLines = 1
+                gravity = Gravity.CENTER
+                setPadding(0, dp(3f), 0, 0)
+            }.singleLineAutoSize(11.5f))
+        }
+
+    private fun buildChartPage() {
+        val counts = store.playCountsSnapshot()
+        val chart = ChartRanking.rank(songs, counts, store.favorites)
+        chartPage.removeAllViews()
+        chartPage.background = screenBg(this)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(dp(12f), dp(12f), dp(12f), dp(10f))
+        }
+        col.applyNavBarBottomPadding(dp(10f))
+        chartPage.addView(col, FrameLayout.LayoutParams(-1, -1))
+
+        // کارت قرمز گرد چارت روی پس‌زمینهٔ گرادیانی صفحه
+        val radius = WinUi.radiusFor(28f)
+        val card = FrameLayout(this).apply {
+            background = gradientBg(
+                intArrayOf(CardGradients.CHART_RED_TOP,
+                    CardGradients.CHART_RED_BOTTOM),
+                radius, this@MusicActivity,
+                GradientDrawable.Orientation.TOP_BOTTOM)
+                .apply { setStroke(dp(1f), Palette.glassBorder) }
+            clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            elevation = dp(14f).toFloat()
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        col.addView(card)
+        val cardCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+        }
+        card.addView(cardCol, FrameLayout.LayoutParams(-1, -1))
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(dp(16f), dp(16f), dp(16f), dp(8f))
+        }
+        header.addView(glassCircleButton(R.drawable.ic_arrow_back, 44f, 23f) {
+            closeChartPage()
+        }.apply {
+            contentDescription = L10n.t("بازگشت")
+            layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f))
+                .apply { marginEnd = dp(12f) }
+        })
+        val headerTexts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        headerTexts.addView(label("۱۰۰ آهنگ برتر", 22f, Color.WHITE, bold = true)
+            .singleLineAutoSize(22f))
+        headerTexts.addView(label("پرپخش‌ترین‌های شما • چارت محلی روی این گوشی",
+            12.5f, Contrast.ensure(Color.parseColor("#FFD9DC"),
+                CardGradients.CHART_RED_TOP)).apply {
+            maxLines = 2
+            setPadding(0, dp(3f), 0, 0)
+        })
+        header.addView(headerTexts)
+        header.addView(ImageView(this).apply {
+            setImageDrawable(icon(R.drawable.ic_music, Color.WHITE))
+            background = roundedBg(0x40FFFFFF, 999f, this@MusicActivity,
+                Palette.glassBorder)
+            setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
+            layoutParams = LinearLayout.LayoutParams(dp(48f), dp(48f))
+        })
+        cardCol.addView(header)
+        if (chart.isNotEmpty() && !ChartRanking.hasAnyPlay(songs, counts)) {
+            cardCol.addView(label(
+                "هنوز پخشی ثبت نشده؛ رتبه‌بندی فعلاً با علاقه‌مندی و تازه‌ترین آهنگ‌هاست.",
+                12.5f, Contrast.ensure(Color.parseColor("#FFD9DC"),
+                    CardGradients.CHART_RED_TOP)).apply {
+                setPadding(dp(18f), dp(2f), dp(18f), dp(8f))
+            })
+        }
+
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(dp(14f), dp(6f), dp(14f), dp(18f))
+        }
+        scroll.addView(list)
+        cardCol.addView(scroll)
+        if (chart.isEmpty()) {
+            list.addView(label("آهنگی روی گوشی پیدا نشد.", 14f, Color.WHITE)
+                .apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(16f), dp(40f), dp(16f), dp(16f))
+                })
+        }
+        chart.forEachIndexed { i, song ->
+            val plays = counts[song.id] ?: 0
+            list.addView(pageSongRow(song, chart,
+                subtitle = song.artist +
+                    if (plays > 0) " • ${playCountLabel(plays)}" else "",
+                rank = i + 1, onRedCard = true, showPlayButton = true))
+        }
+
+        // ناوبری شیشه‌ای پایین: خانه/کتابخانه/جستجو، هر سه واقعی
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = L10n.dir
+            background = glassBg(this@MusicActivity, 999f)
+            elevation = dp(10f).toFloat()
+            setPadding(dp(8f), dp(7f), dp(8f), dp(7f))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(66f))
+                .apply { topMargin = dp(12f) }
+        }
+        nav.addView(chartNavCell(R.drawable.ic_home, "خانه", active = true) {
+            closeChartPage(); goToTab(0)
+        })
+        nav.addView(chartNavCell(R.drawable.ic_album, "کتابخانه", active = false) {
+            closeChartPage(); goToTab(2)
+        })
+        nav.addView(chartNavCell(R.drawable.ic_search, "جست‌وجو", active = false) {
+            closeChartPage(); goToTab(0); openSearch()
+        })
+        col.addView(nav)
+    }
+
+    // ---------- صفحهٔ صف پخش / در حال پخش تمام‌صفحه ----------
+
+    private fun setRepeatMode(mode: Int) {
+        val player = MusicPlayer.player ?: return
+        player.repeatMode = mode
+        prefs.musicRepeat = QueuePageLogic.repeatPrefValue(mode)
+    }
+
+    private fun queueSignature(): String {
+        val player = MusicPlayer.player
+        val song = MusicPlayer.currentSong()
+        return "${song?.id}|${player?.isPlaying}|${player?.shuffleModeEnabled}|" +
+            "${player?.repeatMode}|${player?.currentMediaItemIndex}|" +
+            "${MusicPlayer.queueSongs().joinToString(",") { it.id.toString() }}|" +
+            "${song != null && store.favorites.contains(song.id)}|" +
+            "${UiStyles.current}|${Palette.teal}|${L10n.isEn}"
+    }
+
+    private fun openQueuePage() {
+        if (MusicPlayer.currentSong() == null) return
+        queuePageOpen = true
+        buildQueuePage()
+        queuePage.visibility = View.VISIBLE
+        Motion.fadeSlideIn(queuePage, fromYDp = 30f, dur = 340, fromScale = 0.98f)
+        refreshPlaybackUi()
+        AppLog.i("Music", "صفحهٔ صف پخش باز شد")
+    }
+
+    private fun closeQueuePage() {
+        if (!queuePageOpen) return
+        queuePageOpen = false
+        Motion.fadeSlideOut(queuePage, toYDp = 24f, dur = 220) {
+            queuePage.visibility = View.GONE
+        }
+        // حالت‌های شافل/تکرار صفحهٔ در حال پخش زیر صف تازه شوند
+        refreshPlaybackUi()
+    }
+
+    private fun queueModeCell(iconRes: Int, title: String, active: Boolean,
+                              onClick: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = L10n.dir
+            background = if (active) roundedBg(Palette.mustardBright, 999f,
+                this@MusicActivity)
+            else roundedBg(Color.TRANSPARENT, 999f, this@MusicActivity)
+            setPadding(dp(6f), dp(8f), dp(6f), dp(7f))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                .apply { marginStart = dp(3f); marginEnd = dp(3f) }
+            isClickable = true
+            contentDescription = L10n.t(title)
+            Motion.pressable(this, 0.94f)
+            setOnClickListener { Motion.pop(this, 1.08f); onClick() }
+            addView(ImageView(this@MusicActivity).apply {
+                setImageDrawable(icon(iconRes,
+                    if (active) Palette.ink else Color.WHITE))
+                layoutParams = LinearLayout.LayoutParams(dp(23f), dp(23f))
+            })
+            addView(label(title, 11.5f,
+                if (active) Palette.ink else Color.WHITE, bold = active).apply {
+                maxLines = 1
+                gravity = Gravity.CENTER
+                setPadding(0, dp(3f), 0, 0)
+            }.singleLineAutoSize(11.5f))
+        }
+
+    private fun buildQueuePage() {
+        val song = MusicPlayer.currentSong() ?: run { closeQueuePage(); return }
+        val player = MusicPlayer.player ?: return
+        queuePageSig = queueSignature()
+        val queue = MusicPlayer.queueSongs()
+        val currentIndex = player.currentMediaItemIndex
+        queuePage.removeAllViews()
+        // پس‌زمینه با رنگ غالب کاور آهنگ جاری، مثل صفحهٔ در حال پخش
+        val coverBmp = CoverCache.peek(song, dp(320f))
+        fun applyQueueBg(bmp: Bitmap?) {
+            val dom = dominantColor(bmp)
+            queuePage.background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(blend(dom, Color.BLACK, 0.55f),
+                    blend(Palette.petrolDeep, Color.BLACK, 0.35f), Palette.ink))
+        }
+        applyQueueBg(coverBmp)
+        if (coverBmp == null) io.execute {
+            val bmp = CoverCache.get(this, song, dp(320f)) ?: return@execute
+            runOnUiThread {
+                if (queuePageOpen && MusicPlayer.currentSong()?.id == song.id)
+                    applyQueueBg(bmp)
+            }
+        }
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(dp(18f), dp(16f), dp(18f), dp(14f))
+        }
+        col.applyNavBarBottomPadding(dp(14f))
+        queuePage.addView(col, FrameLayout.LayoutParams(-1, -1))
+
+        // سربرگ آهنگ جاری
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+        }
+        header.addView(glassCircleButton(R.drawable.ic_arrow_back, 44f, 23f) {
+            closeQueuePage()
+        }.apply {
+            contentDescription = L10n.t("بازگشت")
+            layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f))
+                .apply { marginEnd = dp(12f) }
+        })
+        val headerTexts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        headerTexts.addView(label("صف پخش", 20f, Color.WHITE, bold = true)
+            .singleLineAutoSize(20f))
+        headerTexts.addView(label("${song.artist} • ${song.album}", 12.5f,
+            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
+            translate = false).singleLineAutoSize())
+        header.addView(headerTexts)
+        val fav = store.favorites.contains(song.id)
+        lateinit var qFav: ImageView
+        qFav = glassCircleButton(R.drawable.ic_heart, 44f, 23f,
+            if (fav) Color.parseColor("#FF6B81") else Color.WHITE) {
+            store.toggleFavorite(song.id)
+            qFav.setImageDrawable(icon(R.drawable.ic_heart,
+                if (store.favorites.contains(song.id))
+                    Color.parseColor("#FF6B81") else Color.WHITE))
+            Motion.pop(qFav, 1.35f)
+            queuePageSig = queueSignature()
+        }.apply { layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f)) }
+        header.addView(qFav)
+        col.addView(header)
+
+        // کارت آهنگ جاری
+        val currentCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+            background = roundedBg(0x59000000, WinUi.SHEET_RADIUS,
+                this@MusicActivity, Palette.glassBorder)
+            setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { topMargin = dp(16f) }
+        }
+        currentCard.addView(coverView(song, 56f))
+        val currentTexts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPaddingRelative(dp(13f), 0, dp(8f), 0)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        currentTexts.addView(label(song.title, 16f, Color.WHITE, bold = true,
+            translate = false).singleLineAutoSize(16f))
+        currentTexts.addView(label(song.artist, 13f,
+            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
+            translate = false).singleLineAutoSize())
+        currentTexts.addView(rowProgressBar())
+        currentCard.addView(currentTexts)
+        currentCard.addView(nowPlayingIndicator())
+        col.addView(currentCard)
+
+        // دکمه‌های شیشه‌ای شافل/تکرار/بی‌نهایت
+        val modes = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = L10n.dir
+            background = roundedBg(0x59000000, 999f, this@MusicActivity,
+                Palette.glassBorder)
+            setPadding(dp(6f), dp(6f), dp(6f), dp(6f))
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { topMargin = dp(14f) }
+        }
+        modes.addView(queueModeCell(R.drawable.ic_shuffle, "تصادفی",
+            player.shuffleModeEnabled) {
+            val now = !player.shuffleModeEnabled
+            player.shuffleModeEnabled = now
+            prefs.musicShuffle = now
+            toast(if (now) "پخش تصادفی روشن شد" else "پخش تصادفی خاموش شد")
+            buildQueuePage()
+        })
+        modes.addView(queueModeCell(R.drawable.ic_repeat, "تکرار",
+            player.repeatMode != Player.REPEAT_MODE_OFF) {
+            val next = QueuePageLogic.nextRepeatMode(player.repeatMode)
+            setRepeatMode(next)
+            toast(when (next) {
+                Player.REPEAT_MODE_ALL -> "تکرار همهٔ صف روشن شد"
+                Player.REPEAT_MODE_ONE -> "تکرار همین آهنگ روشن شد"
+                else -> "تکرار خاموش شد"
+            })
+            buildQueuePage()
+        })
+        modes.addView(queueModeCell(R.drawable.ic_infinity, "بی‌نهایت",
+            player.repeatMode == Player.REPEAT_MODE_ONE) {
+            val next = QueuePageLogic.infinityTarget(player.repeatMode)
+            setRepeatMode(next)
+            toast(if (next == Player.REPEAT_MODE_ONE)
+                "تکرار یک آهنگ (بی‌نهایت) روشن شد" else "تکرار خاموش شد")
+            buildQueuePage()
+        })
+        col.addView(modes)
+
+        // ادامهٔ پخش
+        // با شافل، ترتیب واقعی ادامهٔ پخش از خط زمانی پلیر خوانده می‌شود
+        val upNext = if (player.shuffleModeEnabled && queue.size > 1) {
+            val order = mutableListOf<Int>()
+            var next = player.currentTimeline.getNextWindowIndex(
+                currentIndex, player.repeatMode, true)
+            while (next in queue.indices && next != currentIndex &&
+                next !in order && order.size < queue.size) {
+                order.add(next)
+                next = player.currentTimeline.getNextWindowIndex(
+                    next, player.repeatMode, true)
+            }
+            order.ifEmpty {
+                QueuePageLogic.upNextIndices(queue.size, currentIndex,
+                    player.repeatMode)
+            }
+        } else QueuePageLogic.upNextIndices(queue.size, currentIndex,
+            player.repeatMode)
+        val upHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(0, dp(18f), 0, dp(4f))
+        }
+        upHeader.addView(label("ادامهٔ پخش", 17f, Color.WHITE, bold = true)
+            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        upHeader.addView(label(songCountLabel(upNext.size), 12.5f,
+            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
+            translate = false))
+        col.addView(upHeader)
+        if (player.repeatMode == Player.REPEAT_MODE_ONE) {
+            col.addView(label("تکرار یک آهنگ (بی‌نهایت) روشن است؛ همین آهنگ تکرار می‌شود.",
+                12.5f, Contrast.ensure(Palette.mustardBright, Palette.ink))
+                .apply { setPadding(0, 0, 0, dp(6f)) })
+        }
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            setPadding(0, dp(4f), 0, dp(10f))
+        }
+        scroll.addView(list)
+        col.addView(scroll)
+        if (upNext.isEmpty()) {
+            list.addView(label("آهنگ دیگری در صف نیست.", 14f,
+                Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink))
+                .apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(16f), dp(34f), dp(16f), dp(16f))
+                })
+        }
+        for (index in upNext.take(100)) {
+            val next = queue[index]
+            list.addView(pageSongRow(next, queue, subtitle = next.artist,
+                showDuration = true,
+                onTap = {
+                    trackDirHint = if (index >= currentIndex) 1 else -1
+                    MusicPlayer.player?.seekTo(index, 0)
+                    MusicPlayer.player?.play()
+                }))
+        }
+        if (upNext.size > 100) {
+            list.addView(label(
+                if (L10n.isEn) "And ${upNext.size - 100} more songs in the queue"
+                else "و ${upNext.size - 100} آهنگ دیگر در صف",
+                12.5f, Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
+                translate = false).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(6f), 0, dp(6f))
+            })
+        }
+
+        // نوار جستجوی LTR با زمان‌ها و کنترل‌های بزرگ
+        qSeek = SeekBar(this).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            max = 1000
+            progressTintList =
+                android.content.res.ColorStateList.valueOf(Palette.mustardBright)
+            progressBackgroundTintList =
+                android.content.res.ColorStateList.valueOf(0x55FFFFFF)
+            thumb = winUiSliderThumb(this@MusicActivity, Palette.mustardBright, 14f)
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { topMargin = dp(8f) }
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int,
+                                               fromUser: Boolean) {
+                    if (fromUser) {
+                        val dur = player.duration.coerceAtLeast(0)
+                        qPos?.text = TimeFmt.format(dur * progress / 1000)
+                    }
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) { qSeeking = true }
+                override fun onStopTrackingTouch(sb: SeekBar?) {
+                    qSeeking = false
+                    val dur = player.duration
+                    if (dur > 0) player.seekTo(dur * (sb?.progress ?: 0) / 1000)
+                }
+            })
+        }
+        col.addView(qSeek)
+        val times = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        qPos = label(TimeFmt.format(player.currentPosition), 12f,
+            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
+            translate = false)
+        qDur = label(TimeFmt.format(song.durationMs), 12f,
+            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
+            translate = false)
+        times.addView(qPos)
+        times.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        })
+        times.addView(qDur)
+        col.addView(times)
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(0, dp(8f), 0, dp(2f))
+        }
+        lateinit var qPrev: ImageView
+        qPrev = iconButton(R.drawable.ic_prev, 58f, 34f, Color.WHITE,
+            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
+            Motion.pop(qPrev, 1.18f); trackDirHint = -1
+            player.seekToPreviousMediaItem()
+        }.apply { layoutParams = LinearLayout.LayoutParams(dp(58f), dp(58f)) }
+        controls.addView(qPrev)
+        lateinit var qPlay: ImageView
+        qPlay = iconButton(
+            if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
+            74f, 38f, Palette.ink,
+            bg = ripple(this, roundedBg(Palette.mustardBright, 999f, this), 999f)) {
+            Motion.pop(qPlay, 1.12f)
+            MusicPlayer.togglePlayPause()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(74f), dp(74f))
+                .apply { marginStart = dp(16f); marginEnd = dp(16f) }
+        }
+        controls.addView(qPlay)
+        lateinit var qNext: ImageView
+        qNext = iconButton(R.drawable.ic_next, 58f, 34f, Color.WHITE,
+            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
+            Motion.pop(qNext, 1.18f); trackDirHint = 1
+            player.seekToNextMediaItem()
+        }.apply { layoutParams = LinearLayout.LayoutParams(dp(58f), dp(58f)) }
+        controls.addView(qNext)
+        col.addView(controls)
+        refreshProgress()
     }
 
     // ---------- منوها و شیت‌ها ----------
@@ -1247,7 +2564,18 @@ class MusicActivity : Activity() {
                 dp(if (expanded) 52f else 44f), dp(if (expanded) 52f else 44f))
         }
         if (pendingPlayPop && !nowPlayingOpen) playBtn.post { Motion.pop(playBtn, 1.25f) }
+        // دکمهٔ جستجو در کپسول مینی‌پلیر (0.0.28، کانسپت خانهٔ موسیقی)
+        val searchBtn = iconButton(R.drawable.ic_search,
+            if (expanded) 44f else 40f, if (expanded) 22f else 20f, Color.WHITE,
+            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
+            openSearch()
+        }.apply {
+            contentDescription = L10n.t("جست‌وجو در موسیقی…")
+            layoutParams = LinearLayout.LayoutParams(
+                dp(if (expanded) 44f else 40f), dp(if (expanded) 44f else 40f))
+        }
         if (expanded) {
+            topRow.addView(searchBtn)
             val fav = store.favorites.contains(song.id)
             lateinit var favBtn: ImageView
             favBtn = iconButton(R.drawable.ic_heart, 44f, 22f,
@@ -1337,6 +2665,7 @@ class MusicActivity : Activity() {
             controls.addView(nextBtn)
             capsule.addView(controls)
         } else {
+            topRow.addView(searchBtn)
             topRow.addView(playBtn)
             miniPosLabel = null; miniDurLabel = null; miniProgressFill = null
             // ۱٫۱۶٫۰: نوار پیشرفت از کپسول جمع حذف شد (درخواست مرتضی)
@@ -1381,15 +2710,18 @@ class MusicActivity : Activity() {
         // نشانگر آهنگ جاری در لیست با تعویض آهنگ جابه‌جا شود (۱٫۱۰٫۱۰)
         if (trackChanged && !nowPlayingOpen) renderList()
         eqViews.forEach { it.setPlaying(playingNow) }
-        capsuleExpanded = CapsuleState.resolve(capsuleExpanded, song != null, nowPlayingOpen)
+        capsuleExpanded = CapsuleState.resolve(capsuleExpanded, song != null,
+            nowPlayingOpen || artistPageOpen || chartPageOpen || queuePageOpen)
         // بازسازی بی‌دلیل کپسول/پلیر در هر رویداد پخش انیمیشن تعویض آهنگ
         // را می‌کشت (۱٫۱۶٫۱)؛ فقط با تغییر واقعی وضعیت بازسازی می‌شود
-        val newCapsuleSig = if (song == null || nowPlayingOpen) ""
+        val newCapsuleSig = if (song == null || nowPlayingOpen ||
+            artistPageOpen || chartPageOpen || queuePageOpen) ""
             else "${song.id}|$playingNow|$capsuleExpanded|${store.favorites.contains(song.id)}|${UiStyles.current}|${Palette.teal}|${L10n.isEn}"
         if (newCapsuleSig != capsuleSig || capsuleAnimate) {
             capsuleSig = newCapsuleSig
             bottomBox.removeAllViews()
-        if (song != null && !nowPlayingOpen) {
+        if (song != null && !nowPlayingOpen && !artistPageOpen &&
+            !chartPageOpen && !queuePageOpen) {
             val capsule = buildCapsule(song, playingNow)
             // گرادیان تیرهٔ محو پشت کپسول؛ پس‌زمینهٔ جامد/نوار نیست
             val scrim = View(this).apply {
@@ -1421,6 +2753,10 @@ class MusicActivity : Activity() {
         if (nowPlayingOpen && !npTransitioning) {
             val sig = npSignature(song, playingNow)
             if (sig != npSig) { npSig = sig; buildNowPlaying() }
+        }
+        if (queuePageOpen) {
+            val qSig = queueSignature()
+            if (qSig != queuePageSig) buildQueuePage()
         }
         if (!nowPlayingOpen) { pendingTrackDir = 0; pendingPlayPop = false }
         renderContinue()
@@ -1559,6 +2895,8 @@ class MusicActivity : Activity() {
             nowPlaying.visibility = View.GONE
             nowPlaying.alpha = 1f; nowPlaying.translationY = 0f
         }
+        // شمارش پخش چارت زیر صفحهٔ پخش تازه شده باشد
+        if (chartPageOpen) buildChartPage()
         refreshPlaybackUi()
     }
 
@@ -1831,12 +3169,7 @@ class MusicActivity : Activity() {
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                 else -> Player.REPEAT_MODE_OFF
             }
-            player.repeatMode = next
-            prefs.musicRepeat = when (next) {
-                Player.REPEAT_MODE_ALL -> 1
-                Player.REPEAT_MODE_ONE -> 2
-                else -> 0
-            }
+            setRepeatMode(next)
             btn.setImageDrawable(icon(R.drawable.ic_repeat,
                 if (next != Player.REPEAT_MODE_OFF) Palette.mustardBright else Color.WHITE))
             Motion.pop(btn, 1.3f)
@@ -1880,7 +3213,7 @@ class MusicActivity : Activity() {
             }.singleLineAutoSize(10.5f))
             tools.addView(cell)
         }
-        tool(R.drawable.ic_line_queue, "صف پخش") { queueSheet() }
+        tool(R.drawable.ic_line_queue, "صف پخش") { openQueuePage() }
         tool(R.drawable.ic_line_lyrics, "متن ترانه", lyricsMode) {
             lyricsMode = !lyricsMode
             buildNowPlaying()
@@ -1943,6 +3276,14 @@ class MusicActivity : Activity() {
             } else {
                 fill.animate().cancel(); fill.scaleX = fraction
             }
+        }
+        if (queuePageOpen && !qSeeking) {
+            val qDurMs = player.duration
+            if (qDurMs > 0) {
+                qSeek?.progress = (player.currentPosition * 1000 / qDurMs).toInt()
+                qDur?.text = TimeFmt.format(qDurMs)
+            }
+            qPos?.text = TimeFmt.format(player.currentPosition)
         }
         miniPosLabel?.text = TimeFmt.format(player.currentPosition)
         if (player.duration > 0) miniDurLabel?.text = TimeFmt.format(player.duration)
@@ -2046,53 +3387,6 @@ class MusicActivity : Activity() {
             })
         playerBottomSheet("دستیار هوش مصنوعی", content)
         AppLog.i("AI", "شیت AI موسیقی باز شد؛ خواننده: $artist")
-    }
-
-    private fun queueSheet() {
-        val queue = MusicPlayer.queueSongs()
-        val current = MusicPlayer.player?.currentMediaItemIndex ?: -1
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        lateinit var dialog: android.app.Dialog
-        queue.forEachIndexed { i, s ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutDirection = L10n.dir
-                background = ripple(this@MusicActivity,
-                    if (i == current) roundedBg(withAlpha(Palette.teal, 0x66),
-                        WinUi.CARD_RADIUS, this@MusicActivity)
-                    else glassBg(this@MusicActivity), WinUi.CARD_RADIUS)
-                setPadding(dp(12f), dp(9f), dp(12f), dp(9f))
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) }
-                isClickable = true
-                Motion.pressable(this, 0.97f)
-                setOnClickListener {
-                    Motion.pop(this, 1.03f)
-                    trackDirHint = if (i >= current) 1 else -1
-                    MusicPlayer.player?.seekTo(i, 0)
-                    MusicPlayer.player?.play()
-                    dialog.dismiss()
-                    // گذار کاور از ردیف صف به پلیر (۱٫۱۶٫۰)
-                    if (!nowPlayingOpen) openNowPlaying(this)
-                    else animateCoverFrom(this)
-                }
-            }
-            row.addView(coverView(s, 40f))
-            val texts = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPaddingRelative(dp(10f), 0, dp(8f), 0)
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            }
-            texts.addView(label(s.title, 14f,
-                if (i == current) Palette.mustardBright else Palette.text,
-                bold = i == current, translate = false).singleLineAutoSize())
-            texts.addView(label(s.artist, 12f, Palette.textDim, translate = false))
-            if (i == current) texts.addView(rowProgressBar())
-            row.addView(texts)
-            if (i == current) row.addView(nowPlayingIndicator())
-            content.addView(row)
-        }
-        dialog = playerBottomSheet("صف پخش", content)
     }
 
     private fun sleepSheet() {

@@ -243,14 +243,22 @@ object CoverCache {
  */
 class MusicStore(ctx: Context) {
     private val file = File(ctx.filesDir, "music_data.json")
+    // شمارش پخش فایل جدا دارد (0.0.28): سرویس پخش هنگام شروع هر آهنگ
+    // می‌نویسد و صفحهٔ موسیقی می‌خواند؛ جدا بودنش از music_data.json
+    // نمی‌گذارد ذخیرهٔ هم‌زمان دو نمونه، شمارش یا پلی‌لیست را برگرداند
+    private val playCountsFile = File(ctx.filesDir, "music_play_counts.json")
     var favorites: MutableSet<Long> = mutableSetOf()
+    /** هنرمندان علاقه‌مند (صفحهٔ هنرمند، 0.0.28) */
+    var favoriteArtists: MutableSet<String> = mutableSetOf()
     var playlists: MutableList<Playlist> = mutableListOf()
     var lastSongId: Long = -1
     var lastPositionMs: Long = 0
     var lastQueueIds: List<Long> = emptyList()
     var lastQueueIndex: Int = 0
+    private var playCounts: MutableMap<Long, Int> = mutableMapOf()
+    private var playCountsStamp: Long = -1
 
-    init { load() }
+    init { load(); loadPlayCounts() }
 
     private fun load() {
         try {
@@ -258,6 +266,11 @@ class MusicStore(ctx: Context) {
             val o = JSONObject(file.readText())
             val fav = o.optJSONArray("favorites") ?: JSONArray()
             for (i in 0 until fav.length()) favorites.add(fav.optLong(i))
+            val favArtists = o.optJSONArray("favoriteArtists") ?: JSONArray()
+            for (i in 0 until favArtists.length()) {
+                val name = favArtists.optString(i)
+                if (name.isNotBlank()) favoriteArtists.add(name)
+            }
             val pls = o.optJSONArray("playlists") ?: JSONArray()
             for (i in 0 until pls.length()) {
                 val p = pls.optJSONObject(i) ?: continue
@@ -280,6 +293,7 @@ class MusicStore(ctx: Context) {
         try {
             val o = JSONObject()
             o.put("favorites", JSONArray(favorites.toList()))
+            o.put("favoriteArtists", JSONArray(favoriteArtists.toList()))
             val pls = JSONArray()
             for (p in playlists) pls.put(JSONObject()
                 .put("id", p.id).put("name", p.name)
@@ -301,15 +315,72 @@ class MusicStore(ctx: Context) {
         save(); return now
     }
 
+    fun toggleFavoriteArtist(name: String): Boolean {
+        val now = if (favoriteArtists.contains(name)) {
+            favoriteArtists.remove(name); false
+        } else { favoriteArtists.add(name); true }
+        save(); return now
+    }
+
+    // ---------- شمارش پخش (چارت محلی، 0.0.28) ----------
+
+    private fun loadPlayCounts() {
+        try {
+            playCountsStamp = if (playCountsFile.exists())
+                playCountsFile.lastModified() else -1
+            playCounts = if (playCountsFile.exists())
+                PlayCountsCodec.decode(playCountsFile.readText())
+            else mutableMapOf()
+        } catch (e: Exception) {
+            AppLog.w("Music", "خواندن شمارش پخش ناموفق: ${e.message}")
+            playCounts = mutableMapOf()
+        }
+    }
+
+    /** اگر سرویس پخش از آخرین خواندن شمرده باشد، تازه‌ترین شمارش خوانده می‌شود */
+    private fun refreshPlayCounts() {
+        val stamp = if (playCountsFile.exists()) playCountsFile.lastModified() else -1
+        if (stamp != playCountsStamp) loadPlayCounts()
+    }
+
+    /** عکس فوری شمارش‌ها برای رتبه‌بندی چارت/میکس/هنرمند */
+    fun playCountsSnapshot(): Map<Long, Int> {
+        refreshPlayCounts()
+        return playCounts.toMap()
+    }
+
+    fun playCount(id: Long): Int {
+        refreshPlayCounts()
+        return playCounts[id] ?: 0
+    }
+
+    /**
+     * یک شروع واقعی پخش شمرده و همان لحظه ذخیره می‌شود؛ تصمیم
+     * «شروع تازه است یا ادامهٔ مکث» با PlayCountTracker در سرویس است.
+     */
+    @Synchronized
+    fun recordPlay(id: Long) {
+        refreshPlayCounts()
+        playCounts[id] = (playCounts[id] ?: 0) + 1
+        try {
+            playCountsFile.writeText(PlayCountsCodec.encode(playCounts))
+            playCountsStamp = playCountsFile.lastModified()
+        } catch (e: Exception) {
+            AppLog.w("Music", "ذخیرهٔ شمارش پخش ناموفق: ${e.message}")
+        }
+    }
+
     fun createPlaylist(name: String): Playlist {
         val p = Playlist(System.currentTimeMillis(), name, mutableListOf())
         playlists.add(p); save(); return p
     }
 
     fun deleteAllData() {
-        favorites.clear(); playlists.clear()
+        favorites.clear(); favoriteArtists.clear(); playlists.clear()
+        playCounts.clear(); playCountsStamp = -1
         lastSongId = -1; lastPositionMs = 0; lastQueueIds = emptyList(); lastQueueIndex = 0
         try { file.delete() } catch (e: Exception) { }
+        try { playCountsFile.delete() } catch (e: Exception) { }
         CoverCache.clear()
     }
 }

@@ -1948,4 +1948,168 @@ class PlayerTest {
             sharpenMode = SharpenMode.FSR1, upscale = true)
         assertFalse(off.upscale)
     }
+
+    // 0.0.28: چارت محلی، میکس‌های محلی، هنرمند، صف و شمارش پخش
+    private fun pageSong(id: Long, artist: String = "هنرمند", album: String = "آلبوم",
+                         date: Long = id) =
+        Song(id, "t$id", artist, album, 1, 1000, 0, date, "/Music/$id.mp3")
+
+    @Test fun chartRankingOrderAndLimit() {
+        val songs = listOf(
+            pageSong(1, date = 100),          // تازه‌ترین ولی بی‌پخش و غیرعلاقه‌مند
+            pageSong(2, date = 10),           // علاقه‌مند بی‌پخش
+            pageSong(3, date = 10),           // ۵ پخش
+            pageSong(4, date = 50),           // ۵ پخش و علاقه‌مند
+            pageSong(5, date = 90))           // ۹ پخش
+        val counts = mapOf(3L to 5, 4L to 5, 5L to 9)
+        assertEquals(listOf(5L, 4L, 3L, 2L, 1L),
+            ChartRanking.rank(songs, counts, setOf(2L, 4L)).map { it.id })
+        // سقف ۱۰۰ آهنگ چارت
+        val many = (1L..150L).map { pageSong(it) }
+        assertEquals(100, ChartRanking.rank(many, emptyMap(), emptySet()).size)
+        assertTrue(ChartRanking.rank(songs, counts, emptySet(), limit = 0).isEmpty())
+        assertTrue(ChartRanking.hasAnyPlay(songs, counts))
+        assertFalse(ChartRanking.hasAnyPlay(songs, emptyMap()))
+    }
+
+    @Test fun localMixesAreRealAndNonEmpty() {
+        val songs = (1L..10L).map { pageSong(it, date = it * 10) }
+        val mixes = LocalMixes.build(songs, setOf(2L, 3L),
+            mapOf(4L to 7, 5L to 1), shuffleSeed = 42)
+        assertEquals(
+            listOf(LocalMixes.Kind.FAVORITES, LocalMixes.Kind.RECENT,
+                LocalMixes.Kind.MOST_PLAYED, LocalMixes.Kind.SHUFFLE_ALL),
+            mixes.map { it.kind })
+        assertEquals(setOf(2L, 3L),
+            mixes[0].songs.map { it.id }.toSet())
+        assertEquals(10L, mixes[1].songs.first().id) // تازه‌ترین جلو
+        assertEquals(listOf(4L, 5L), mixes[2].songs.map { it.id })
+        // پخش تصادفی همه: همان آهنگ‌ها، ترتیب بذردار و تکرارپذیر
+        assertEquals(songs.map { it.id }.toSet(),
+            mixes[3].songs.map { it.id }.toSet())
+        assertEquals(mixes[3].songs.map { it.id },
+            LocalMixes.shuffled(songs, 42).map { it.id })
+        // بدون علاقه‌مندی و شمارش پخش، آن دو میکس ساخته نمی‌شوند
+        val bare = LocalMixes.build(songs, emptySet(), emptyMap())
+        assertEquals(listOf(LocalMixes.Kind.RECENT, LocalMixes.Kind.SHUFFLE_ALL),
+            bare.map { it.kind })
+        assertTrue(LocalMixes.build(emptyList(), emptySet(), emptyMap()).isEmpty())
+    }
+
+    @Test fun homeCardsFallbackToRealAlbumsAndFavorites() {
+        val songs = listOf(
+            pageSong(1, album = "الف"), pageSong(2, album = "الف"),
+            pageSong(3, album = "ب"))
+        val playlist = Playlist(9, "پلی‌لیست من", mutableListOf(3L, 99L))
+        val cards = HomeCards.pick(listOf(playlist), songs, emptySet())
+        assertEquals(1, cards.size)
+        assertEquals(HomeCards.Kind.PLAYLIST, cards[0].kind)
+        assertEquals(listOf(3L), cards[0].songs.map { it.id }) // شناسهٔ گمشده حذف
+        // پلی‌لیست خالی یعنی کارت آلبوم واقعی
+        val empty = Playlist(10, "خالی", mutableListOf())
+        val albumCards = HomeCards.pick(listOf(empty), songs, emptySet())
+        assertTrue(albumCards.isNotEmpty())
+        assertTrue(albumCards.all { it.kind == HomeCards.Kind.ALBUM })
+        // بدون آلبوم، کارت علاقه‌مندی واقعی
+        val noAlbum = listOf(pageSong(1, album = ""), pageSong(2, album = ""))
+        val favCards = HomeCards.pick(emptyList(), noAlbum, setOf(2L))
+        assertEquals(HomeCards.Kind.FAVORITES, favCards.single().kind)
+        assertEquals(listOf(2L), favCards.single().songs.map { it.id })
+        assertTrue(HomeCards.pick(emptyList(), emptyList(), emptySet()).isEmpty())
+    }
+
+    @Test fun artistTopSongsAndLatestAlbum() {
+        val songs = listOf(
+            pageSong(1, artist = "الف", album = "قدیمی", date = 10),
+            pageSong(2, artist = "الف", album = "قدیمی", date = 20),
+            pageSong(3, artist = "الف", album = "تازه", date = 90),
+            pageSong(4, artist = "الف", album = "تازه", date = 80),
+            pageSong(5, artist = "ب", album = "تازه", date = 999))
+        val mine = ArtistPageLogic.songsOfArtist(songs, "الف")
+        assertEquals(4, mine.size)
+        val latest = ArtistPageLogic.latestAlbum(mine)!!
+        assertEquals("تازه", latest.title)
+        assertEquals(90L, latest.latestDateAddedSec)
+        assertEquals(2, ArtistPageLogic.albumCount(mine))
+        // برتر: شمارش پخش، بعد علاقه‌مندی
+        val top = ArtistPageLogic.topSongs(mine, mapOf(1L to 3, 3L to 3),
+            setOf(3L), limit = 2)
+        assertEquals(listOf(3L, 1L), top.map { it.id })
+        assertEquals(3L, ArtistPageLogic.heroSong(mine, emptyMap(), emptySet())!!.id)
+        assertNull(ArtistPageLogic.latestAlbum(emptyList()))
+    }
+
+    @Test fun queueUpNextAndRepeatModes() {
+        assertEquals(listOf(3, 4),
+            QueuePageLogic.upNextIndices(5, 2, QueuePageLogic.REPEAT_OFF))
+        assertEquals(listOf(3, 4, 0, 1),
+            QueuePageLogic.upNextIndices(5, 2, QueuePageLogic.REPEAT_ALL))
+        assertEquals(listOf(3, 4),
+            QueuePageLogic.upNextIndices(5, 2, QueuePageLogic.REPEAT_ONE))
+        assertTrue(QueuePageLogic.upNextIndices(0, 0, 0).isEmpty())
+        assertTrue(QueuePageLogic.upNextIndices(5, 9, 0).isEmpty())
+        // تکرار: خاموش ← همه ← یک ← خاموش؛ بی‌نهایت: یک آهنگ روشن/خاموش
+        assertEquals(QueuePageLogic.REPEAT_ALL,
+            QueuePageLogic.nextRepeatMode(QueuePageLogic.REPEAT_OFF))
+        assertEquals(QueuePageLogic.REPEAT_ONE,
+            QueuePageLogic.nextRepeatMode(QueuePageLogic.REPEAT_ALL))
+        assertEquals(QueuePageLogic.REPEAT_OFF,
+            QueuePageLogic.nextRepeatMode(QueuePageLogic.REPEAT_ONE))
+        assertEquals(QueuePageLogic.REPEAT_ONE,
+            QueuePageLogic.infinityTarget(QueuePageLogic.REPEAT_ALL))
+        assertEquals(QueuePageLogic.REPEAT_OFF,
+            QueuePageLogic.infinityTarget(QueuePageLogic.REPEAT_ONE))
+        assertEquals(1, QueuePageLogic.repeatPrefValue(QueuePageLogic.REPEAT_ALL))
+        assertEquals(2, QueuePageLogic.repeatPrefValue(QueuePageLogic.REPEAT_ONE))
+    }
+
+    @Test fun playCountTrackerCountsStartsNotResumes() {
+        val tracker = PlayCountTracker()
+        // شروع پخش صف: گذار با قصد پخش شمرده می‌شود
+        assertEquals(10L, tracker.onTransition(10L, 0, playIntent = true))
+        // ادامه بعد از مکث/بافر دوباره نمی‌شمارد
+        assertNull(tracker.onPlayStarted(10L, 0))
+        assertNull(tracker.onPlayStarted(10L, 0))
+        // تعویض آهنگ شروع تازه است
+        assertEquals(11L, tracker.onTransition(11L, 1, playIntent = true))
+        // تکرار یک آهنگ (بی‌نهایت) هر بار شمرده می‌شود
+        assertEquals(11L, tracker.onTransition(11L, 1, playIntent = true))
+        // گذار در حالت مکث با اولین پخش شمرده می‌شود، فقط یک بار
+        assertNull(tracker.onTransition(12L, 2, playIntent = false))
+        assertEquals(12L, tracker.onPlayStarted(12L, 2))
+        assertNull(tracker.onPlayStarted(12L, 2))
+        // پایان صف و پخش دوبارهٔ همان آهنگ
+        tracker.onEnded()
+        assertEquals(12L, tracker.onPlayStarted(12L, 2))
+        assertNull(tracker.onTransition(null, -1, playIntent = true))
+        assertNull(tracker.onPlayStarted(null, -1))
+    }
+
+    @Test fun playCountsCodecRoundTrip() {
+        val counts = mapOf(3L to 5, 1L to 2, 9L to 0)
+        val decoded = PlayCountsCodec.decode(PlayCountsCodec.encode(counts))
+        assertEquals(mapOf(1L to 2, 3L to 5), decoded)
+        assertTrue(PlayCountsCodec.decode("").isEmpty())
+        assertTrue(PlayCountsCodec.decode("خراب").isEmpty())
+    }
+
+    @Test fun cardGradientAndChartRedContrast() {
+        // متن سفید روی هر ایستگاه کارت و قرمز چارت دست‌کم ۴٫۵:۱
+        for (spec in Palettes.all) {
+            val colors = listOf(spec.primary, spec.accent, spec.primaryBright,
+                spec.surfaceLight, spec.accentBright, spec.primaryGlow)
+            for (i in 0..7) {
+                val stops = CardGradients.stops(i, colors)
+                assertTrue(Contrast.ratio(0xFFFFFFFF.toInt(), stops.first) >= 4.5)
+                assertTrue(Contrast.ratio(0xFFFFFFFF.toInt(), stops.second) >= 4.5)
+            }
+        }
+        assertTrue(Contrast.ratio(0xFFFFFFFF.toInt(),
+            CardGradients.CHART_RED_TOP) >= 4.5)
+        assertTrue(Contrast.ratio(0xFFFFFFFF.toInt(),
+            CardGradients.CHART_RED_BOTTOM) >= 4.5)
+        // رنگ روشن هم تا کنتراست لازم تیره می‌شود
+        val darkened = CardGradients.darkenForWhiteText(0xFFFFFF00.toInt())
+        assertTrue(Contrast.ratio(0xFFFFFFFF.toInt(), darkened) >= 4.5)
+    }
 }

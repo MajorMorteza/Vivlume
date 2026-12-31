@@ -652,4 +652,37 @@
     <string name="str_ed95e1b2ff6" formatted="false">"رزولوشن داخلی"</string>
     <string name="str_90ae73900ff" formatted="false">"بافر"</string>
     <string name="str_a99b17a7e27" formatted="false">"تقریبی"</string>
+    <string name="str_123f7a4a31b9" formatted="false">"پلی‌لیست‌های شما"</string>
+    <string name="str_3e53bd18e0f5" formatted="false">"آلبوم‌های شما"</string>
+    <string name="str_31d0109318fe" formatted="false">"مشاهده همه"</string>
+    <string name="str_d5d80892fdf1" formatted="false">"ایستگاه‌های محلی"</string>
+    <string name="str_d9473af13d6d" formatted="false">"میکس‌های هوشمند روی گوشی تو"</string>
+    <string name="str_e23559abdb73" formatted="false">"میکس علاقه‌مندی‌ها"</string>
+    <string name="str_d57e0bcdddac" formatted="false">"تازه‌افزوده‌ها"</string>
+    <string name="str_2b05be5f0016" formatted="false">"پرپخش‌ترین‌ها"</string>
+    <string name="str_4eaebc17365f" formatted="false">"پخش تصادفی همه"</string>
+    <string name="str_63ae3a45366c" formatted="false">"پرپخش‌ترین‌های شما"</string>
+    <string name="str_26c5d0ace6d0" formatted="false">"چارت محلی • بر اساس پخش‌های خودت روی این گوشی"</string>
+    <string name="str_9452f0de3860" formatted="false">"همهٔ آهنگ‌ها"</string>
+    <string name="str_10979eaf9299" formatted="false">"پخش این آهنگ"</string>
+    <string name="str_fa3480744985" formatted="false">"آخرین آلبوم"</string>
+    <string name="str_0bd4b7baeebb" formatted="false">"آهنگ‌های برتر"</string>
+    <string name="str_639f237b3e97" formatted="false">"پخش همه"</string>
+    <string name="str_8f1b82a14c93" formatted="false">"افزودن هنرمند به علاقه‌مندی‌ها"</string>
+    <string name="str_b88bd7f28682" formatted="false">"حذف هنرمند از علاقه‌مندی‌ها"</string>
+    <string name="str_625a9013f7b7" formatted="false">"هنرمند به علاقه‌مندی‌ها اضافه شد"</string>
+    <string name="str_4debadc3035c" formatted="false">"هنرمند از علاقه‌مندی‌ها حذف شد"</string>
+    <string name="str_47a9a3cd10f8" formatted="false">"۱۰۰ آهنگ برتر"</string>
+    <string name="str_12fe6963f44a" formatted="false">"پرپخش‌ترین‌های شما • چارت محلی روی این گوشی"</string>
+    <string name="str_4f32df31d874" formatted="false">"هنوز پخشی ثبت نشده؛ رتبه‌بندی فعلاً با علاقه‌مندی و تازه‌ترین آهنگ‌هاست."</string>
+    <string name="str_cbc131383ab9" formatted="false">"کتابخانه"</string>
+    <string name="str_8ec6a04ed381" formatted="false">"جست‌وجو"</string>
+    <string name="str_7678b785f8c5" formatted="false">"تصادفی"</string>
+    <string name="str_26a2bca440b2" formatted="false">"تکرار"</string>
+    <string name="str_0607202a1cef" formatted="false">"بی‌نهایت"</string>
+    <string name="str_5a67e7481422" formatted="false">"پخش تصادفی روشن شد"</string>
+    <string name="str_a9ccf8b6ac63" formatted="false">"پخش تصادفی خاموش شد"</string>
+    <string name="str_a08d2bd8649e" formatted="false">"تکرار یک آهنگ (بی‌نهایت) روشن شد"</string>
+    <string name="str_d77cb8371400" formatted="false">"تکرار یک آهنگ (بی‌نهایت) روشن است؛ همین آهنگ تکرار می‌شود."</string>
+    <string name="str_1dda5e2f9123" formatted="false">"آهنگ دیگری در صف نیست."</string>
 </resources>
