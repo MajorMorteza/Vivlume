@@ -899,6 +899,8 @@ fun Context.iconButton(resId: Int, sizeDp: Float = 44f, iconDp: Float = 24f,
 
 /** دکمهٔ اصلی قرصی با آیکون و متن */
 fun Context.pillButton(text: String, iconRes: Int?, filled: Boolean = true,
+                       textSp: Float = TypeScale.BODY, iconDp: Float = 20f,
+                       minHeightDp: Float = 44f,
                        onClick: () -> Unit): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER
@@ -906,7 +908,7 @@ fun Context.pillButton(text: String, iconRes: Int?, filled: Boolean = true,
     val bg = if (filled) roundedBg(Palette.mustard, WinUi.CONTROL_RADIUS, this@pillButton)
         else glassBg(this@pillButton, WinUi.CONTROL_RADIUS)
     background = ripple(this@pillButton, bg, WinUi.CONTROL_RADIUS)
-    minimumHeight = dp(44f)
+    minimumHeight = dp(minHeightDp)
     setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
     isClickable = true; isFocusable = true
     // متن روی دکمهٔ پرشده همیشه تیره است تا روی رنگ تأکیدی خوانا بماند
@@ -914,10 +916,10 @@ fun Context.pillButton(text: String, iconRes: Int?, filled: Boolean = true,
     if (iconRes != null) {
         addView(ImageView(this@pillButton).apply {
             setImageDrawable(icon(iconRes, if (filled) onAccent else Palette.mustardBright))
-            layoutParams = LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(7f) }
+            layoutParams = LinearLayout.LayoutParams(dp(iconDp), dp(iconDp)).apply { marginEnd = dp(7f) }
         })
     }
-    addView(label(text, TypeScale.BODY, if (filled) onAccent else Palette.text, bold = true).singleLineAutoSize())
+    addView(label(text, textSp, if (filled) onAccent else Palette.text, bold = true).singleLineAutoSize(textSp))
     Motion.pressable(this, 0.96f)
     setOnClickListener { onClick() }
 }

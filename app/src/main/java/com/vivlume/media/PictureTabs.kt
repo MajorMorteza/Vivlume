@@ -79,6 +79,37 @@ object PictureTabs {
                          topGapPx: Int, minPx: Int): Int =
         (screenHeightPx - chromeHeightPx - topGapPx).coerceAtLeast(minPx.coerceAtLeast(0))
 
+    /**
+     * مقیاس اجزای شیت (0.0.33، عکس مرتضی از 0.0.32): اجزا بزرگ و
+     * به‌هم‌چسبیده بودند. اندازه‌ها یک پله کوچک‌تر و فاصله‌ها بیشتر
+     * شدند تا فضای تنفس باشد؛ هدف لمسی دکمه‌ها دست‌کم ۴۰dp می‌ماند.
+     */
+    data class Scale(
+        val titleSp: Float, val headerSp: Float, val bodySp: Float,
+        val captionSp: Float, val tabSp: Float, val statusSp: Float,
+        val iconDp: Float, val tabIconDp: Float, val sliderDp: Float,
+        val cardTitleSp: Float, val cardSubSp: Float, val cardPadDp: Float,
+        val cardGapDp: Float, val columnGapDp: Float,
+        val aspectCardDp: Float, val aspectIconDp: Float, val aspectNameSp: Float,
+        val buttonSp: Float, val buttonIconDp: Float, val buttonMinDp: Float
+    )
+
+    fun scale(landscape: Boolean): Scale = if (landscape) Scale(
+        titleSp = 13f, headerSp = 12f, bodySp = 12.5f, captionSp = 11.5f,
+        tabSp = 12.5f, statusSp = 11.5f, iconDp = 18f, tabIconDp = 16f,
+        sliderDp = 28f, cardTitleSp = 13f, cardSubSp = 11.5f, cardPadDp = 9f,
+        cardGapDp = 10f, columnGapDp = 24f, aspectCardDp = 46f,
+        aspectIconDp = 18f, aspectNameSp = 12.5f, buttonSp = 13f,
+        buttonIconDp = 17f, buttonMinDp = 40f
+    ) else Scale(
+        titleSp = 14f, headerSp = 12.5f, bodySp = 13f, captionSp = 12f,
+        tabSp = 13f, statusSp = 12f, iconDp = 20f, tabIconDp = 17f,
+        sliderDp = 38f, cardTitleSp = 13.5f, cardSubSp = 12f, cardPadDp = 12f,
+        cardGapDp = 10f, columnGapDp = 0f, aspectCardDp = 60f,
+        aspectIconDp = 20f, aspectNameSp = 13f, buttonSp = 13.5f,
+        buttonIconDp = 18f, buttonMinDp = 42f
+    )
+
     /** شمار حالت‌های واقعی نسبت تصویر در کد (AspectMath) */
     const val ASPECT_MODE_COUNT = 7
     fun validAspectMode(mode: Int): Int = mode.coerceIn(0, ASPECT_MODE_COUNT - 1)

@@ -209,6 +209,8 @@ object L10n {
         "فریم دو برابر (۲۴→۴۸، ۳۰→۶۰)" to "Double frame rate (24→48, 30→60)",
         "تیزی و بزرگ‌نمایی (AMD)" to "Sharpening & upscaling (AMD)",
         "روش تیزی" to "Sharpening method",
+        "توضیح" to "Explanation",
+        "آزمایشی؛ فقط تا 1080p و غیر HDR" to "Experimental; up to 1080p, non-HDR only",
         "فقط شارپنینگ؛ سبک‌ترین، برای ویدیوی هم‌اندازهٔ صفحه یا کنار نرم‌سازی حرکت" to "Sharpening only; the lightest, for video already at screen size or alongside motion smoothing",
         "AMD FSR 1 (بدون هوش مصنوعی)" to "AMD FSR 1 (no AI)",
         "بزرگ‌نمایی لبه‌آگاه تا اندازهٔ صفحه + شارپنینگ RCAS؛ برای 480p و 720p بهترین. با نرم‌سازی حرکت روشن، فقط شارپنینگ" to "Edge-aware upscaling to screen size + RCAS sharpening; best for 480p and 720p. With motion smoothing on, sharpening only",

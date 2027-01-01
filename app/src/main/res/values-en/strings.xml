@@ -691,4 +691,6 @@
     <string name="str_387b830730e" formatted="false">"Color &amp; LUT"</string>
     <string name="str_511ebe3f4e8" formatted="false">"Sharpness &amp; motion"</string>
     <string name="str_8d4c0fcfa22" formatted="false">"Aspect ratio previews live too and is saved with the “Apply” button."</string>
+    <string name="str_b24373fe8659" formatted="false">"Explanation"</string>
+    <string name="str_064c02c3adb1" formatted="false">"Experimental; up to 1080p, non-HDR only"</string>
 </resources>

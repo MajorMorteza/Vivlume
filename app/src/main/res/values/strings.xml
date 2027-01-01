@@ -691,4 +691,6 @@
     <string name="str_387b830730e" formatted="false">"رنگ و LUT"</string>
     <string name="str_511ebe3f4e8" formatted="false">"تیزی و حرکت"</string>
     <string name="str_8d4c0fcfa22" formatted="false">"نسبت تصویر هم پیش‌نمایش زنده دارد و با دکمهٔ «اعمال» ذخیره می‌شود."</string>
+    <string name="str_b24373fe8659" formatted="false">"توضیح"</string>
+    <string name="str_064c02c3adb1" formatted="false">"آزمایشی؛ فقط تا 1080p و غیر HDR"</string>
 </resources>

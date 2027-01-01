@@ -844,6 +844,16 @@ class PlayerTest {
         assertEquals(720, PictureTabs.sheetScrollMaxPx(1080, 330, 30, 216))
         // کروم افراطی: کف سقف اسکرول صفر نمی‌شود و محتوا اسکرول می‌شود
         assertEquals(216, PictureTabs.sheetScrollMaxPx(720, 900, 30, 216))
+        // 0.0.33: اسکیل اجزا کوچک‌تر از 0.0.32 و فاصله‌ها بیشتر؛
+        // هدف لمسی دکمه‌ها دست‌کم ۴۰dp می‌ماند
+        val land = PictureTabs.scale(landscape = true)
+        val port = PictureTabs.scale(landscape = false)
+        assertTrue(land.titleSp < 14f && port.titleSp < 15f)
+        assertTrue(land.sliderDp < 30f && port.sliderDp < 46f)
+        assertTrue(land.aspectCardDp < 52f && port.aspectCardDp < 68f)
+        assertTrue(land.cardGapDp > 8f && land.columnGapDp > 18f)
+        assertTrue(land.buttonMinDp >= 40f && port.buttonMinDp >= 40f)
+        assertTrue(land.buttonSp < 14f && land.tabSp < 13.5f)
         assertEquals(7, PictureTabs.ASPECT_MODE_COUNT)
         assertEquals(6, PictureTabs.validAspectMode(99))
         assertEquals(0, PictureTabs.validAspectMode(-1))
