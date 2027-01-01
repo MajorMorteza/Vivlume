@@ -79,7 +79,7 @@ object OptionCards {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.START
                 layoutDirection = L10n.dir
-                if (horizontal) setPadding(ctx.dp(10f), ctx.dp(8f), ctx.dp(10f), ctx.dp(8f))
+                if (horizontal) setPadding(ctx.dp(10f), ctx.dp(6f), ctx.dp(10f), ctx.dp(6f))
                 else setPadding(ctx.dp(14f), ctx.dp(10f), ctx.dp(14f), ctx.dp(10f))
                 isClickable = opt.enabled; isFocusable = opt.enabled
                 layoutParams = if (horizontal) LinearLayout.LayoutParams(
@@ -88,7 +88,7 @@ object OptionCards {
                 else LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = ctx.dp(8f) }
-                addView(ctx.label(opt.title, 14.5f, Palette.text, bold = true).apply {
+                addView(ctx.label(opt.title, if (horizontal) 14f else 14.5f, Palette.text, bold = true).apply {
                     if (horizontal) { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
                 })
                 addView(ctx.label(opt.subtitle, 12f, Palette.textDim).apply {

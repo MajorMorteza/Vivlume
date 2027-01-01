@@ -519,10 +519,14 @@ fun View.applyStatusBarTopMargin(baseMarginPx: Int) {
 }
 
 /** پدینگ پایین پایه + ارتفاع مؤثر ناوبری؛ برای محتوای شیت‌های پایینی */
-fun View.applyNavBarBottomPadding(basePaddingPx: Int) {
+fun View.applyNavBarBottomPadding(basePaddingPx: Int, useResourceFallback: Boolean = true) {
     val left = paddingLeft; val top = paddingTop; val right = paddingRight
     fun apply(insets: WindowInsetsCompat?, whenFa: String) {
-        val (inset, visible, nav) = navBarPx(insets)
+        val (inset, visible, effective) = navBarPx(insets)
+        // افقی: نوار ناوبری کنار صفحه است و inset پایین صفر است؛
+        // افزودن ارتفاع منبع سیستم در آن حالت فضای عمودی را می‌خورد
+        // و فوتر شیت را از صفحه بیرون می‌اندازد (0.0.32)
+        val nav = if (useResourceFallback) effective else inset.coerceAtLeast(0)
         setPadding(left, top, right, basePaddingPx + nav)
         AppLog.i("Insets", "پدینگ پایین شیت ($whenFa): inset=$inset " +
             "دیده‌شدن‌ناوبری=$visible ارتفاع‌مؤثر=$nav پایه=$basePaddingPx " +

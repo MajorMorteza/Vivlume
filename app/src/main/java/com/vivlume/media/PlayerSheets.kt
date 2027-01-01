@@ -35,22 +35,26 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
                         fixedFooter: View? = null,
                         contentMaxFraction: Float = 0.72f,
                         compact: Boolean = false,
+                        fitToScreen: Boolean = false,
                         staggerContent: Boolean = true): Dialog {
     val dialog = Dialog(this, android.R.style.Theme_Material_Dialog_NoActionBar)
     val container = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         layoutDirection = L10n.dir
         background = glassPanelBg(this@playerBottomSheet, WinUi.SHEET_RADIUS)
-        if (compact) setPadding(dp(16f), dp(6f), dp(16f), dp(14f))
+        if (compact) setPadding(dp(16f), dp(4f), dp(16f), dp(8f))
         else setPadding(dp(20f), dp(10f), dp(20f), dp(26f))
-        // محتوای شیت زیر دکمه‌های ناوبری سیستم نرود (۱٫۹٫۱)
-        applyNavBarBottomPadding(if (compact) dp(14f) else dp(26f))
+        // محتوای شیت زیر دکمه‌های ناوبری سیستم نرود (۱٫۹٫۱)؛ در شیت
+        // فشردهٔ افقی فقط inset واقعی پایین حساب می‌شود چون نوار
+        // ناوبری کنار صفحه است (0.0.32)
+        applyNavBarBottomPadding(if (compact) dp(8f) else dp(26f),
+            useResourceFallback = !compact)
     }
     val dragHandle = View(this).apply {
         background = roundedBg(withAlpha(Palette.text, 0x59), 999f, this@playerBottomSheet)
         layoutParams = LinearLayout.LayoutParams(dp(44f), dp(5f)).apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            bottomMargin = if (compact) dp(6f) else dp(10f)
+            bottomMargin = if (compact) dp(4f) else dp(10f)
         }
     }
     container.addView(dragHandle)
@@ -59,7 +63,7 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = L10n.dir
-        setPadding(0, 0, 0, if (compact) dp(4f) else dp(8f))
+        setPadding(0, 0, 0, if (compact) dp(2f) else dp(8f))
     }
     if (onBack != null) {
         header.addView(iconButton(R.drawable.ic_arrow_back, 40f, 23f, Palette.text,
@@ -72,18 +76,20 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
     // افقی فشرده (0.0.31): نوار تب کنار عنوان می‌نشیند تا یک ردیف
     // ارتفاع ذخیره شود و محتوا بدون اسکرول جا شود؛ عمودی زیر سربرگ است
     val extraInHeader = compact && headerExtra != null
-    header.addView(label(title, if (compact) 16f else 18f, Palette.text, bold = true).apply {
-        layoutParams = if (extraInHeader) LinearLayout.LayoutParams(-2, -2)
-            else LinearLayout.LayoutParams(0, -2, 1f)
-        if (extraInHeader) { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-    })
+    // افقی (0.0.32): عنوان شیت کنار تب اول تکراری و گیج‌کننده بود
+    // («Picture & LUT» کنار «Color & LUT»)؛ فقط تب‌ها و بستن می‌مانند
+    if (!extraInHeader) {
+        header.addView(label(title, if (compact) 16f else 18f, Palette.text, bold = true).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        })
+    }
     if (extraInHeader) header.addView(headerExtra)
     header.addView(iconButton(R.drawable.ic_close, 40f, 21f, Palette.textDim,
         bg = ripple(this, glassBg(this, WinUi.CARD_RADIUS), WinUi.CARD_RADIUS)) {
         dialog.dismiss()
     }.apply {
         layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f)).apply {
-            if (extraInHeader) marginStart = dp(10f)
+            if (extraInHeader) marginStart = dp(8f)
         }
     })
     container.addView(header)
@@ -95,7 +101,42 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
     val maxSheetH = (resources.displayMetrics.heightPixels * contentMaxFraction).toInt()
     val scroll = object : ScrollView(this) {
         override fun onMeasure(w: Int, h: Int) {
-            super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxSheetH, MeasureSpec.AT_MOST))
+            val cap = if (fitToScreen) {
+                // افقی (0.0.32): سقف اسکرول از ارتفاع واقعی صفحه منهای
+                // ارتفاع اندازه‌گیری‌شدهٔ دستگیره/سربرگ/فوتر/پدینگ‌ها
+                // حساب می‌شود تا مجموع شیت داخل صفحه جا شود و فوتر
+                // (وضعیت + اعمال + بازنشانی) هرگز بریده نشود؛ با فونت
+                // بزرگ سربرگ/فوتر بلندتر و ناحیهٔ اسکرول کوتاه‌تر می‌شود
+                val widthPx = MeasureSpec.getSize(w).takeIf { it > 0 }
+                    ?: resources.displayMetrics.widthPixels
+                val innerW = (widthPx - container.paddingLeft - container.paddingRight)
+                    .coerceAtLeast(0)
+                val exactW = MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY)
+                val freeH = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+                dragHandle.measure(exactW, freeH)
+                header.measure(exactW, freeH)
+                var chrome = container.paddingTop + container.paddingBottom +
+                    dragHandle.measuredHeight +
+                    ((dragHandle.layoutParams as? ViewGroup.MarginLayoutParams)
+                        ?.bottomMargin ?: 0) +
+                    header.measuredHeight
+                if (headerExtra != null && !extraInHeader) {
+                    headerExtra.measure(exactW, freeH)
+                    chrome += headerExtra.measuredHeight +
+                        ((headerExtra.layoutParams as? ViewGroup.MarginLayoutParams)
+                            ?.bottomMargin ?: 0)
+                }
+                if (fixedFooter != null) {
+                    fixedFooter.measure(exactW, freeH)
+                    chrome += fixedFooter.measuredHeight +
+                        ((fixedFooter.layoutParams as? ViewGroup.MarginLayoutParams)
+                            ?.topMargin ?: 0)
+                }
+                PictureTabs.sheetScrollMaxPx(
+                    resources.displayMetrics.heightPixels, chrome,
+                    topGapPx = dp(10f), minPx = dp(72f))
+            } else maxSheetH
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST))
         }
     }.apply {
         // نشانهٔ اسکرول (0.0.26): اسکرول‌بار و لبهٔ محو عمودی تا معلوم

@@ -66,6 +66,19 @@ object PictureTabs {
     fun contentMaxFraction(landscape: Boolean): Float =
         if (landscape) 0.57f else 0.56f
 
+    /**
+     * سقف ارتفاع ناحیهٔ اسکرول شیت افقی (0.0.32): از ارتفاع واقعی
+     * صفحه، ارتفاع اندازه‌گیری‌شدهٔ سربرگ/نوار تب/فوتر/پدینگ‌ها و
+     * فاصلهٔ بالای شیت کم می‌شود تا مجموع شیت هرگز از صفحه بلندتر
+     * نشود و فوتر بریده نشود. در 0.0.31 سقف محتوا جدا از سربرگ و
+     * فوتر حساب می‌شد و مجموع در افقی از صفحه می‌زد بیرون.
+     * کف [minPx] برای فونت بسیار بزرگ است تا ناحیهٔ اسکرول صفر نشود؛
+     * در آن حالت خود محتوا اسکرول می‌شود و فوتر ثابت می‌ماند.
+     */
+    fun sheetScrollMaxPx(screenHeightPx: Int, chromeHeightPx: Int,
+                         topGapPx: Int, minPx: Int): Int =
+        (screenHeightPx - chromeHeightPx - topGapPx).coerceAtLeast(minPx.coerceAtLeast(0))
+
     /** شمار حالت‌های واقعی نسبت تصویر در کد (AspectMath) */
     const val ASPECT_MODE_COUNT = 7
     fun validAspectMode(mode: Int): Int = mode.coerceIn(0, ASPECT_MODE_COUNT - 1)

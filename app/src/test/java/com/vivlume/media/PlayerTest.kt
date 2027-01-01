@@ -833,6 +833,17 @@ class PlayerTest {
         assertEquals(4, PictureTabs.aspectColumns(landscape = true))
         assertEquals(3, PictureTabs.aspectColumns(landscape = false))
         assertTrue(PictureTabs.contentMaxFraction(true) > PictureTabs.contentMaxFraction(false))
+        // 0.0.32: مجموع شیت افقی (سربرگ+فوتر+اسکرول+فاصلهٔ بالا) از
+        // ارتفاع صفحه بیشتر نمی‌شود تا فوتر بریده نشود؛ با فونت بزرگ
+        // کروم بلندتر و سقف اسکرول کوتاه‌تر می‌شود
+        for ((screen, chrome) in listOf(1080 to 330, 1080 to 420, 720 to 300, 1440 to 380)) {
+            val cap = PictureTabs.sheetScrollMaxPx(screen, chrome, topGapPx = 30, minPx = 216)
+            assertTrue("screen=$screen chrome=$chrome cap=$cap",
+                chrome + cap + 30 <= screen)
+        }
+        assertEquals(720, PictureTabs.sheetScrollMaxPx(1080, 330, 30, 216))
+        // کروم افراطی: کف سقف اسکرول صفر نمی‌شود و محتوا اسکرول می‌شود
+        assertEquals(216, PictureTabs.sheetScrollMaxPx(720, 900, 30, 216))
         assertEquals(7, PictureTabs.ASPECT_MODE_COUNT)
         assertEquals(6, PictureTabs.validAspectMode(99))
         assertEquals(0, PictureTabs.validAspectMode(-1))
