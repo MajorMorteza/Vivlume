@@ -313,6 +313,82 @@ object SpotlightPlayer {
         return minOf(byWidth, byHeight).coerceIn(168f, 304f)
     }
 
+    /** برنامهٔ چیدمان صفحهٔ پخش (0.0.39، عکس مرتضی از 0.0.38):
+     *  عنوان بلند دوخطی و فونت بزرگ، دیسک ثابت‌اندازه را از صفحه
+     *  می‌زدند بیرون و نوار پیشرفت زیر کپسول شناور گیر می‌کرد.
+     *  حالا ارتفاع همهٔ بخش‌های ثابت از ارتفاع واقعی صفحه کم
+     *  می‌شود و دیسک فقط فضای باقی‌مانده را می‌گیرد؛ عنوان بلند
+     *  هم فونت کوچک‌تری می‌گیرد. کنترل‌ها بیرون ناحیهٔ اسکرول‌اند
+     *  و همیشه کامل دیده می‌شوند. */
+    data class LayoutPlan(
+        val discDp: Float,
+        val titleSp: Float,
+        val titleLines: Int,
+        /** مجموع ارتفاع برآوردی چیدمان؛ نباید از ارتفاع صفحه بزند */
+        val totalDp: Float,
+        /** اگر حتی با کوچک‌ترین دیسک جا نشد، محتوا اسکرول می‌شود */
+        val needsScroll: Boolean
+    )
+
+    // ارتفاع بخش‌های ثابت چیدمان (dp)؛ با مقادیر MusicActivity یکی است
+    const val HEADER_DP = 62f          // پدینگ بالا 16 + سربرگ 46
+    const val DISC_MARGINS_DP = 30f    // بالا 22 + پایین 8
+    const val TITLES_TOP_DP = 14f
+    const val SEEK_BLOCK_DP = 86f      // فاصله 12 + نوار 46 + زمان‌ها ~28
+    const val CAPSULE_BLOCK_DP = 152f  // کپسول 74 + فاصله 18 + ردیف 46 + پایین 14
+    const val SYSTEM_RESERVE_DP = 64f // نوار وضعیت/ناوبری از ارتفاع نمایش کم می‌شود
+    const val MIN_DISC_DP = 132f
+    const val MAX_DISC_DP = 304f
+
+    /** برآورد خط‌های عنوان با عرض واقعی و مقیاس فونت کاربر */
+    fun estimateTitleLines(title: String, widthDp: Float,
+                           titleSp: Float, fontScale: Float): Int {
+        val usable = (widthDp - 48f).coerceAtLeast(120f)
+        val charDp = titleSp * fontScale.coerceAtLeast(0.85f) * 0.50f
+        val perLine = (usable / charDp).toInt().coerceAtLeast(6)
+        // کلمه‌های بلند و شکست خط واقعی را هم تقریب می‌زنیم
+        val words = title.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return 1
+        var lines = 1; var used = 0
+        for (w in words) {
+            val len = w.length.coerceAtLeast(1)
+            when {
+                used == 0 -> used = len
+                used + 1 + len <= perLine -> used += 1 + len
+                else -> { lines++; used = len }
+            }
+            while (used > perLine) { lines++; used -= perLine }
+        }
+        return lines
+    }
+
+    fun layoutPlan(widthDp: Float, heightDp: Float, fontScale: Float,
+                   title: String, hasAlbum: Boolean,
+                   hasLyricsLine: Boolean): LayoutPlan {
+        val fs = fontScale.coerceIn(0.85f, 1.6f)
+        // عنوان بلند: فونت تطبیقی کوچک‌تر تا در دو خط جا شود
+        var titleSp = 29f
+        var lines = estimateTitleLines(title, widthDp, titleSp, fs)
+        if (lines > 2) { titleSp = 24f; lines = estimateTitleLines(title, widthDp, titleSp, fs) }
+        if (lines > 2) { titleSp = 21f; lines = estimateTitleLines(title, widthDp, titleSp, fs) }
+        val shownLines = lines.coerceIn(1, 2)
+        val titlesDp = TITLES_TOP_DP +
+            titleSp * fs * 1.12f * shownLines +
+            5f + 16f * fs * 1.2f +
+            if (hasAlbum) 3f + 13f * fs * 1.2f else 0f +
+            if (hasLyricsLine) 10f + 14.5f * fs * 1.2f else 0f
+        val fixedDp = SYSTEM_RESERVE_DP + HEADER_DP + DISC_MARGINS_DP + titlesDp +
+            SEEK_BLOCK_DP + CAPSULE_BLOCK_DP
+        val byWidth = widthDp * 0.74f
+        val room = heightDp - fixedDp
+        val disc = minOf(byWidth, MAX_DISC_DP, room)
+            .coerceAtLeast(minOf(MIN_DISC_DP, byWidth))
+        return LayoutPlan(
+            discDp = disc, titleSp = titleSp, titleLines = shownLines,
+            totalDp = fixedDp + disc,
+            needsScroll = fixedDp + disc > heightDp + 0.5f)
+    }
+
     /** نمای جاری صفحهٔ پخش: کاور چرخان یا متن ترانه (0.0.36) */
     enum class NowPlayingView { COVER, LYRICS }
 

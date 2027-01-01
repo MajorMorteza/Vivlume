@@ -3050,15 +3050,24 @@ class MusicActivity : Activity() {
             }
         }
 
+        // 0.0.39 (عکس مرتضی از 0.0.38): کپسول دیگر روی محتوای
+        // اسکرول شناور نیست؛ ستون اصلی دو بخش دارد: محتوای
+        // اسکرول‌شونده و بلوک کنترل ثابت پایین. این‌طوری نوار
+        // پیشرفت و زمان‌ها و ردیف پایین هیچ‌وقت زیر کپسول گیر
+        // نمی‌کنند و با عنوان بلند/فونت بزرگ هم کامل دیده می‌شوند.
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+        }
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = L10n.dir
-            // پایین صفحه برای کپسول شناور خالی می‌ماند
-            setPadding(dp(24f), dp(16f), dp(24f), dp(196f))
+            setPadding(dp(24f), dp(16f), dp(24f), dp(8f))
         }
         scroll.addView(col)
-        nowPlaying.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        nowPlaying.addView(root, FrameLayout.LayoutParams(-1, -1))
 
         // سربرگ: بازگشت + Vivlume/کتابخانهٔ محلی + AI + منو
         val header = LinearLayout(this).apply {
@@ -3108,8 +3117,17 @@ class MusicActivity : Activity() {
         col.addView(header)
 
         val dm = resources.displayMetrics
-        val discDp = SpotlightPlayer.discSizeDp(
-            dm.widthPixels / dm.density, dm.heightPixels / dm.density)
+        // اندازهٔ دیسک و فونت عنوان از بودجهٔ واقعی صفحه می‌آید:
+        // عنوان بلند/فونت بزرگ دیسک را کوچک‌تر می‌کند تا کل
+        // چیدمان بدون هم‌پوشانی جا شود (0.0.39)
+        val plan = SpotlightPlayer.layoutPlan(
+            widthDp = dm.widthPixels / dm.density,
+            heightDp = dm.heightPixels / dm.density,
+            fontScale = resources.configuration.fontScale,
+            title = song.title,
+            hasAlbum = song.album.isNotBlank(),
+            hasLyricsLine = !lyricsMode && currentLrc.isNotEmpty())
+        val discDp = plan.discDp
 
         if (lyricsMode) {
             val box = LinearLayout(this).apply {
@@ -3227,7 +3245,8 @@ class MusicActivity : Activity() {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setLineSpacing(0f, 1.12f)
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 29f)
+            // فونت تطبیقی عنوان بلند (0.0.39): 29 یا 24 یا 21
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, plan.titleSp)
         })
         titles.addView(label(song.artist, 16f, c.dim, translate = false).apply {
             gravity = Gravity.CENTER
@@ -3354,18 +3373,17 @@ class MusicActivity : Activity() {
         }
         quietRow.addView(queueBtn)
 
+        // بلوک کنترل ثابت پایین ستون (0.0.39): روی محتوا نمی‌نشیند
         val capsuleBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            layoutParams = FrameLayout.LayoutParams(-1, -2).apply {
-                gravity = Gravity.BOTTOM
-            }
-            setPadding(0, 0, 0, dp(14f))
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+            setPadding(0, dp(4f), 0, dp(14f))
         }
         capsuleBox.applyNavBarBottomPadding(dp(14f))
         capsuleBox.addView(capsule)
         capsuleBox.addView(quietRow)
-        nowPlaying.addView(capsuleBox)
+        root.addView(capsuleBox)
 
         refreshProgress()
         // گذار تعویض آهنگ: کاور و عنوان از سمت آهنگ بعدی/قبلی می‌آیند

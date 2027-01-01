@@ -2376,6 +2376,34 @@ class PlayerTest {
         val landscape = SpotlightPlayer.discSizeDp(800f, 360f)
         assertTrue(portrait in 168f..304f)
         assertTrue(landscape < portrait)
+        // 0.0.39 (عکس مرتضی از 0.0.38): عنوان بلند + فونت بزرگ در
+        // عمودی بدون هم‌پوشانی جا می‌شود؛ دیسک کوچک‌تر و فونت
+        // عنوان تطبیقی می‌شود و مجموع از ارتفاع صفحه نمی‌زند
+        val longTitle = "Sami Beigi - In Eshghe I Official Video " +
+            "(سامی بیگی - این عشقه)"
+        val tight = SpotlightPlayer.layoutPlan(
+            widthDp = 400f, heightDp = 800f, fontScale = 1.3f,
+            title = longTitle, hasAlbum = true, hasLyricsLine = false)
+        assertTrue("disc ${tight.discDp}", tight.discDp < portrait)
+        assertTrue("titleSp ${tight.titleSp}", tight.titleSp < 29f)
+        assertTrue(tight.titleLines in 1..2)
+        assertTrue("total ${tight.totalDp}", tight.totalDp <= 800f + 0.5f)
+        assertFalse(tight.needsScroll)
+        // عنوان کوتاه با فونت عادی: دیسک بزرگ و فونت کامل می‌ماند
+        val roomy = SpotlightPlayer.layoutPlan(
+            widthDp = 400f, heightDp = 800f, fontScale = 1.0f,
+            title = "Del Sookhteh", hasAlbum = true, hasLyricsLine = false)
+        assertEquals(29f, roomy.titleSp, 0.01f)
+        assertTrue(roomy.discDp > tight.discDp)
+        assertTrue(roomy.totalDp <= 800f + 0.5f)
+        // افقی با فونت بزرگ: یا جا می‌شود یا اسکرول محتوا اعلام
+        // می‌شود، ولی دیسک از حداقل و عرض صفحه بزرگ‌تر نمی‌شود
+        val land = SpotlightPlayer.layoutPlan(
+            widthDp = 800f, heightDp = 360f, fontScale = 1.3f,
+            title = longTitle, hasAlbum = true, hasLyricsLine = true)
+        assertTrue(land.discDp <= 800f * 0.74f)
+        assertTrue(land.discDp >= SpotlightPlayer.MIN_DISC_DP - 0.5f)
+        assertEquals(land.totalDp > 360f + 0.5f, land.needsScroll)
         // شماره‌های صف از ۱ و بدون ردیف ساختگی
         assertEquals(listOf(1, 2, 3), SpotlightPlayer.queueNumbers(3))
         assertTrue(SpotlightPlayer.queueNumbers(0).isEmpty())
