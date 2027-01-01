@@ -288,6 +288,12 @@ object SpotlightPlayer {
     const val DISC_TURN_MS = 14_000L
     /** هدف لمسی حداقل کنترل‌های کپسول (apple-design) */
     const val MIN_TOUCH_DP = 46f
+    /** فاصلهٔ عمودی کپسول کنترل تا ردیف قرص/صف (0.0.37، عکس مرتضی:
+     *  دو بخش به هم چسبیده بودند) */
+    const val CAPSULE_QUIET_GAP_DP = 18f
+    /** همهٔ کنترل‌های پخش داخل کپسول‌اند (0.0.37): تصادفی، قبلی،
+     *  پخش، بعدی، تکرار و قلب؛ بیرون کپسول دکمه‌ای نمی‌ماند */
+    const val CAPSULE_CONTROL_COUNT = 6
 
     /** صفحه فقط هنگام پخش و با انیمیشن روشن می‌چرخد؛ مکث = ایستادن */
     fun shouldSpin(playing: Boolean, animationsEnabled: Boolean): Boolean =

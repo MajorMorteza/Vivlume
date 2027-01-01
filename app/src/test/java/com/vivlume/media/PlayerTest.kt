@@ -2359,6 +2359,10 @@ class PlayerTest {
         assertFalse(SpotlightPlayer.shouldSpin(playing = false, animationsEnabled = true))
         assertFalse(SpotlightPlayer.shouldSpin(playing = true, animationsEnabled = false))
         assertTrue(SpotlightPlayer.MIN_TOUCH_DP >= 46f)
+        // 0.0.37: فاصلهٔ کپسول تا ردیف پایین چسبیده نیست و هر شش
+        // کنترل پخش داخل کپسول‌اند
+        assertTrue(SpotlightPlayer.CAPSULE_QUIET_GAP_DP >= 16f)
+        assertEquals(6, SpotlightPlayer.CAPSULE_CONTROL_COUNT)
         // اندازهٔ صفحه در افقی کوچک‌تر از عمودی است و در بازه می‌ماند
         val portrait = SpotlightPlayer.discSizeDp(400f, 800f)
         val landscape = SpotlightPlayer.discSizeDp(800f, 360f)

@@ -2111,16 +2111,14 @@ class MusicActivity : Activity() {
     }
 
     /**
-     * کنترل پخش (0.0.36، چیدمان عکس مرجع مرتضی): کپسول شیشه‌ای مرکزی
-     * فقط قبلی/پخش/بعدی است و تصادفی و تکرار بیرون کپسول، دو طرف آن
-     * می‌نشینند تا صفحه خلوت شود؛ قلب علاقه‌مندی سر جایش داخل
-     * کپسول می‌ماند. در صفحهٔ صف همان کپسول کامل قبلی می‌ماند تا
-     * آن صفحه دست نخورد. هدف لمسی دست‌کم 46dp.
+     * کنترل پخش (0.0.37، اصلاح عکس مرتضی): همهٔ دکمه‌ها داخل
+     * کپسول شیشه‌ای‌اند — تصادفی، قبلی، پخش، بعدی، تکرار و قلب
+     * علاقه‌مندی سر جایش — و بیرون کپسول دکمه‌ای نمی‌ماند.
+     * هدف لمسی دست‌کم 46dp.
      * [onStateChanged] بعد از تغییر حالت برای تازه‌سازی صفحهٔ میزبان است.
      */
     private fun glassControlCapsule(song: Song, c: SpotlightColors,
-                                    onStateChanged: () -> Unit,
-                                    referenceLayout: Boolean = false): LinearLayout {
+                                    onStateChanged: () -> Unit): LinearLayout {
         val player = MusicPlayer.player
         val capsule = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2132,11 +2130,6 @@ class MusicActivity : Activity() {
             setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
             elevation = dp(10f).toFloat()
         }
-        val outer = if (referenceLayout) LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-        } else capsule
         fun btn(target: LinearLayout, iconRes: Int, desc: String, tint: Int,
                 size: Float = 46f, iconSize: Float = 23f,
                 filled: Boolean = false,
@@ -2153,24 +2146,19 @@ class MusicActivity : Activity() {
             target.addView(b)
             return b
         }
-        // تصادفی: در چیدمان مرجع بیرون کپسول، سمت چپ آن
-        btn(outer, R.drawable.ic_shuffle, "تصادفی",
+        // تصادفی داخل کپسول، اول ردیف (0.0.37)
+        btn(capsule, R.drawable.ic_shuffle, "تصادفی",
             if (player?.shuffleModeEnabled == true) c.accent
-            else if (referenceLayout) c.dim else c.capsuleIcon) { b ->
+            else c.capsuleIcon) { b ->
             val now = !(player?.shuffleModeEnabled ?: false)
             player?.shuffleModeEnabled = now
             prefs.musicShuffle = now
             b.setImageDrawable(icon(R.drawable.ic_shuffle,
-                if (now) c.accent else if (referenceLayout) c.dim else c.capsuleIcon))
+                if (now) c.accent else c.capsuleIcon))
             Motion.pop(b, 1.3f)
             toast(if (now) "پخش تصادفی روشن شد" else "پخش تصادفی خاموش شد")
             onStateChanged()
         }
-        if (referenceLayout) outer.addView(capsule.apply {
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
-                marginStart = dp(14f); marginEnd = dp(14f)
-            }
-        })
         btn(capsule, R.drawable.ic_prev, "آهنگ قبلی", c.capsuleIcon, 50f, 30f) { b ->
             Motion.pop(b, 1.18f); trackDirHint = -1
             player?.seekToPreviousMediaItem()
@@ -2186,17 +2174,17 @@ class MusicActivity : Activity() {
             Motion.pop(b, 1.18f); trackDirHint = 1
             player?.seekToNextMediaItem()
         }
-        // تکرار: در چیدمان مرجع بیرون کپسول، سمت راست آن
-        btn(outer, R.drawable.ic_repeat, "تکرار",
+        // تکرار داخل کپسول، کنار بعدی و قبل از قلب (0.0.37)
+        btn(capsule, R.drawable.ic_repeat, "تکرار",
             if (player != null && player.repeatMode != Player.REPEAT_MODE_OFF)
                 c.accent
-            else if (referenceLayout) c.dim else c.capsuleIcon) { b ->
+            else c.capsuleIcon) { b ->
             val next = QueuePageLogic.nextRepeatMode(
                 player?.repeatMode ?: Player.REPEAT_MODE_OFF)
             setRepeatMode(next)
             b.setImageDrawable(icon(R.drawable.ic_repeat,
                 if (next != Player.REPEAT_MODE_OFF) c.accent
-                else if (referenceLayout) c.dim else c.capsuleIcon))
+                else c.capsuleIcon))
             Motion.pop(b, 1.3f)
             toast(when (next) {
                 Player.REPEAT_MODE_ALL -> "تکرار همهٔ صف روشن شد"
@@ -2208,7 +2196,7 @@ class MusicActivity : Activity() {
         // قلب علاقه‌مندی سر جایش داخل کپسول می‌ماند (اصلاح مرتضی)
         capsule.addView(
             favoriteButton(song, c.capsuleBg, c.capsuleIcon, onStateChanged))
-        return outer
+        return capsule
     }
 
     /** نوار پیشرفت باریک لهجه‌ای با زمان‌ها؛ همیشه LTR */
@@ -3069,7 +3057,7 @@ class MusicActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             layoutDirection = L10n.dir
             // پایین صفحه برای کپسول شناور خالی می‌ماند
-            setPadding(dp(24f), dp(16f), dp(24f), dp(172f))
+            setPadding(dp(24f), dp(16f), dp(24f), dp(196f))
         }
         scroll.addView(col)
         nowPlaying.addView(scroll, FrameLayout.LayoutParams(-1, -1))
@@ -3291,46 +3279,28 @@ class MusicActivity : Activity() {
         npPos = labels.first; npDur = labels.second
         col.addView(times)
 
-        // 0.0.36: ردیف برچسب‌دار پنج‌تایی حذف شد؛ کپسول مرکزی فقط
-        // قبلی/پخش/بعدی است، تصادفی و تکرار بیرون آن‌اند و زیر کپسول
-        // یک ردیف خلوت می‌نشیند: متن ترانه | قرص کاور | صف پخش.
+        // 0.0.37 (عکس مرتضی): آیکون متن ترانه و قرص وسط یک کار
+        // می‌کردند؛ آیکون تکراری حذف شد و فقط قرص وسط برای
+        // جابه‌جایی کاور/متن ماند، آیکون صف سر جایش است. همهٔ
+        // دکمه‌های پخش داخل کپسول‌اند و بین کپسول و این ردیف
+        // فاصلهٔ عمودی واقعی هست تا چسبیده نباشند.
         // اکولایزر/تایمر خواب/سرعت در منوی سه‌نقطهٔ بالا هستند.
         val capsule = glassControlCapsule(song, c, {
             npSig = npSignature(song, MusicPlayer.player?.isPlaying == true)
-        }, referenceLayout = true)
+        })
         capsule.layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        val quietRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        val quietRow = FrameLayout(this).apply {
             layoutDirection = L10n.dir
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(6f)
+                topMargin = dp(SpotlightPlayer.CAPSULE_QUIET_GAP_DP)
                 marginStart = dp(28f); marginEnd = dp(28f)
             }
         }
-        fun quietIcon(iconRes: Int, title: String, active: Boolean,
-                      onClick: () -> Unit): ImageView {
-            lateinit var b: ImageView
-            b = iconButton(iconRes, 46f, 23f,
-                if (active) c.accent else c.dim,
-                bg = rippleExact(this, roundedBgExact(
-                    Color.TRANSPARENT, 999f, this), 999f)) {
-                Motion.pop(b, 1.15f); onClick()
-            }.apply {
-                contentDescription = L10n.t(title)
-                layoutParams = LinearLayout.LayoutParams(dp(46f), dp(46f))
-            }
-            return b
-        }
-        quietRow.addView(quietIcon(R.drawable.ic_line_lyrics, "متن ترانه",
-            lyricsMode) {
-            lyricsMode = !lyricsMode
-            buildNowPlaying()
-        })
         // قرص وسط: نمای جاری (کاور/متن ترانه) را نشان می‌دهد و با
-        // لمس بین صفحهٔ چرخان کاور و متن ترانه جابه‌جا می‌شود
+        // لمس بین صفحهٔ چرخان کاور و متن ترانه جابه‌جا می‌شود؛
+        // تنها راه جابه‌جایی نما همین قرص است
         val viewNow = SpotlightPlayer.viewOf(lyricsMode)
         val coverPill = label(SpotlightPlayer.coverPillLabelFa(viewNow),
             13.5f, c.text, bold = true).apply {
@@ -3346,8 +3316,8 @@ class MusicActivity : Activity() {
             contentDescription = L10n.t(
                 SpotlightPlayer.coverPillLabelFa(
                     SpotlightPlayer.viewAfterCoverPill(viewNow)))
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
-                marginStart = dp(18f); marginEnd = dp(18f)
+            layoutParams = FrameLayout.LayoutParams(-2, -2).apply {
+                gravity = Gravity.CENTER
             }
             setOnClickListener {
                 Motion.pop(this, 1.08f)
@@ -3357,8 +3327,18 @@ class MusicActivity : Activity() {
             }
         }
         quietRow.addView(coverPill)
-        quietRow.addView(quietIcon(R.drawable.ic_line_queue, "صف پخش",
-            false) { openQueuePage() })
+        lateinit var queueBtn: ImageView
+        queueBtn = iconButton(R.drawable.ic_line_queue, 46f, 23f, c.dim,
+            bg = rippleExact(this, roundedBgExact(
+                Color.TRANSPARENT, 999f, this), 999f)) {
+            Motion.pop(queueBtn, 1.15f); openQueuePage()
+        }.apply {
+            contentDescription = L10n.t("صف پخش")
+            layoutParams = FrameLayout.LayoutParams(dp(46f), dp(46f)).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            }
+        }
+        quietRow.addView(queueBtn)
 
         val capsuleBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
