@@ -294,6 +294,13 @@ object SpotlightPlayer {
     /** همهٔ کنترل‌های پخش داخل کپسول‌اند (0.0.37): تصادفی، قبلی،
      *  پخش، بعدی، تکرار و قلب؛ بیرون کپسول دکمه‌ای نمی‌ماند */
     const val CAPSULE_CONTROL_COUNT = 6
+    /** ردیف خلوت زیر کپسول (0.0.38، عکس مرتضی): اکولایزر سمت
+     *  چپ فیزیکی، قرص کاور/متن وسط و صف سمت راست فیزیکی، تا
+     *  تقارن ردیف در فارسی و انگلیسی یکسان بماند */
+    const val QUIET_ROW_CONTROL_COUNT = 3
+    enum class QuietSide { LEFT, CENTER, RIGHT }
+    fun quietRowSides(): Triple<QuietSide, QuietSide, QuietSide> =
+        Triple(QuietSide.LEFT, QuietSide.CENTER, QuietSide.RIGHT)
 
     /** صفحه فقط هنگام پخش و با انیمیشن روشن می‌چرخد؛ مکث = ایستادن */
     fun shouldSpin(playing: Boolean, animationsEnabled: Boolean): Boolean =

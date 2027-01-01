@@ -2465,12 +2465,10 @@ class MusicActivity : Activity() {
         sheetRow(content, R.drawable.ic_playlist, "افزودن به پلی‌لیست") {
             dialog.dismiss(); addToPlaylistSheet(song)
         }
-        // 0.0.36: اکولایزر/تایمر خواب/سرعت از ردیف شلوغ صفحهٔ پخش
-        // به همین منوی سه‌نقطه آمدند تا صفحه خلوت شود
+        // 0.0.36: تایمر خواب/سرعت از ردیف شلوغ صفحهٔ پخش به همین
+        // منوی سه‌نقطه آمدند تا صفحه خلوت شود؛ اکولایزر از 0.0.38
+        // دکمهٔ خودش را سمت چپ ردیف پایین دارد و اینجا تکراری نیست
         if (nowPlayingTools) {
-            sheetRow(content, R.drawable.ic_line_equalizer, "اکولایزر") {
-                dialog.dismiss(); equalizerSheet()
-            }
             sheetRow(content, R.drawable.ic_line_timer, "تایمر خواب") {
                 dialog.dismiss(); sleepSheet()
             }
@@ -3284,7 +3282,9 @@ class MusicActivity : Activity() {
         // جابه‌جایی کاور/متن ماند، آیکون صف سر جایش است. همهٔ
         // دکمه‌های پخش داخل کپسول‌اند و بین کپسول و این ردیف
         // فاصلهٔ عمودی واقعی هست تا چسبیده نباشند.
-        // اکولایزر/تایمر خواب/سرعت در منوی سه‌نقطهٔ بالا هستند.
+        // تایمر خواب/سرعت در منوی سه‌نقطهٔ بالا هستند؛ اکولایزر
+        // از 0.0.38 سمت چپ همین ردیف است (عکس مرتضی: تقارن با
+        // آیکون صف سمت راست) و از منو حذف شد تا تکراری نباشد.
         val capsule = glassControlCapsule(song, c, {
             npSig = npSignature(song, MusicPlayer.player?.isPlaying == true)
         })
@@ -3292,7 +3292,9 @@ class MusicActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
         val quietRow = FrameLayout(this).apply {
-            layoutDirection = L10n.dir
+            // چپ/راست فیزیکی صفحه در هر دو زبان یکسان می‌ماند تا
+            // اکولایزر چپ و صف راست متقارن بمانند (0.0.38)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(SpotlightPlayer.CAPSULE_QUIET_GAP_DP)
                 marginStart = dp(28f); marginEnd = dp(28f)
@@ -3327,6 +3329,18 @@ class MusicActivity : Activity() {
             }
         }
         quietRow.addView(coverPill)
+        lateinit var eqBtn: ImageView
+        eqBtn = iconButton(R.drawable.ic_line_equalizer, 46f, 23f, c.dim,
+            bg = rippleExact(this, roundedBgExact(
+                Color.TRANSPARENT, 999f, this), 999f)) {
+            Motion.pop(eqBtn, 1.15f); equalizerSheet()
+        }.apply {
+            contentDescription = L10n.t("اکولایزر")
+            layoutParams = FrameLayout.LayoutParams(dp(46f), dp(46f)).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            }
+        }
+        quietRow.addView(eqBtn)
         lateinit var queueBtn: ImageView
         queueBtn = iconButton(R.drawable.ic_line_queue, 46f, 23f, c.dim,
             bg = rippleExact(this, roundedBgExact(

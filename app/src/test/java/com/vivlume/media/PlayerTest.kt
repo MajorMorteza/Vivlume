@@ -2363,6 +2363,14 @@ class PlayerTest {
         // کنترل پخش داخل کپسول‌اند
         assertTrue(SpotlightPlayer.CAPSULE_QUIET_GAP_DP >= 16f)
         assertEquals(6, SpotlightPlayer.CAPSULE_CONTROL_COUNT)
+        // 0.0.38: ردیف پایین سه کنترل متقارن دارد؛ اکولایزر چپ
+        // فیزیکی، قرص وسط و صف راست فیزیکی در هر دو زبان
+        assertEquals(3, SpotlightPlayer.QUIET_ROW_CONTROL_COUNT)
+        assertEquals(
+            Triple(SpotlightPlayer.QuietSide.LEFT,
+                SpotlightPlayer.QuietSide.CENTER,
+                SpotlightPlayer.QuietSide.RIGHT),
+            SpotlightPlayer.quietRowSides())
         // اندازهٔ صفحه در افقی کوچک‌تر از عمودی است و در بازه می‌ماند
         val portrait = SpotlightPlayer.discSizeDp(400f, 800f)
         val landscape = SpotlightPlayer.discSizeDp(800f, 360f)
