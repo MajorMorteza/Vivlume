@@ -2153,4 +2153,69 @@ class PlayerTest {
         val darkened = CardGradients.darkenForWhiteText(0xFFFFFF00.toInt())
         assertTrue(Contrast.ratio(0xFFFFFFFF.toInt(), darkened) >= 4.5)
     }
+
+    // ---------- 0.0.30: امنیت و کیفیت کد ----------
+
+    @Test fun streamHeaderGuardInternalAndHost() {
+        val headers = mapOf(
+            "Authorization" to "Bearer x", "Cookie" to "a=b",
+            "X-Api-Key" to "k", "Referer" to "https://example.com/")
+        // اینتنت خارجی: هیچ هدر ذخیره‌شده‌ای نمی‌گیرد
+        assertTrue(StreamHeaderGuard.allowed(headers, false, "cdn.example.com", "cdn.example.com").isEmpty())
+        // داخلی و همان میزبان: همه می‌روند
+        assertEquals(4, StreamHeaderGuard.allowed(headers, true, "cdn.example.com", "cdn.example.com").size)
+        // داخلی ولی میزبان دیگر (سگمنت HLS): حساس‌ها نمی‌روند
+        val other = StreamHeaderGuard.allowed(headers, true, "seg.other.com", "cdn.example.com")
+        assertEquals(setOf("Referer"), other.keys)
+        // ریدایرکت به میزبان دیگر: حساس حذف؛ همان میزبان: می‌ماند
+        assertEquals(setOf("Referer"), StreamHeaderGuard.forRedirect(
+            headers, "https", "a.com", "https", "b.com").keys)
+        assertEquals(4, StreamHeaderGuard.forRedirect(
+            headers, "https", "a.com", "https", "a.com").size)
+        assertFalse(StreamHeaderGuard.redirectAllowed("https", "http"))
+        assertTrue(StreamHeaderGuard.redirectAllowed("http", "https"))
+        assertTrue(StreamHeaderGuard.redirectAllowed("https", "https"))
+        // نشانهٔ شروع داخلی یک‌بارمصرف و وابسته به همان نشانی است
+        val token = InternalPlayerLaunch.register("https://a.com/x.mp4")
+        assertFalse(InternalPlayerLaunch.consume(token, "https://b.com/x.mp4"))
+        val token2 = InternalPlayerLaunch.register("https://a.com/x.mp4")
+        assertTrue(InternalPlayerLaunch.consume(token2, "https://a.com/x.mp4"))
+        assertFalse(InternalPlayerLaunch.consume(token2, "https://a.com/x.mp4"))
+    }
+
+    @Test fun logSanitizerStripsTokensAndNames() {
+        val out = LogSanitizer.sanitize(
+            "شروع https://cdn.example.com/movie/secret-name.mkv?token=abc123&x=1 " +
+            "vault://item42 content://media/external/video/99 " +
+            "Authorization: Bearer abcdef123456 Cookie: session=xyz")
+        assertFalse(out.contains("secret-name"))
+        assertFalse(out.contains("abc123"))
+        assertFalse(out.contains("item42"))
+        assertFalse(out.contains("abcdef123456"))
+        assertFalse(out.contains("session=xyz"))
+        assertTrue(out.contains("https://cdn.example.com/…"))
+        assertTrue(out.contains("vault://…"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun lutParserRejectsOversizeCube() {
+        LutParser.parse("LUT_3D_SIZE 128\n0 0 0\n")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun lutParserRejectsOversizeText() {
+        LutParser.parse("x".repeat(LutParser.MAX_TEXT_CHARS + 1))
+    }
+
+    @Test fun aiBaseUrlHttpsOnlyExceptLocal() {
+        assertTrue(AiBaseUrl.isAllowed("https://api.example.com/v1"))
+        assertTrue(AiBaseUrl.isAllowed(""))
+        assertTrue(AiBaseUrl.isAllowed("http://localhost:11434/v1"))
+        assertTrue(AiBaseUrl.isAllowed("http://192.168.1.10:11434/v1"))
+        assertTrue(AiBaseUrl.isAllowed("http://10.0.0.5/v1"))
+        assertFalse(AiBaseUrl.isAllowed("http://api.example.com/v1"))
+        assertFalse(AiBaseUrl.isAllowed("http://8.8.8.8/v1"))
+        assertFalse(AiBaseUrl.isAllowed("ftp://api.example.com"))
+        assertFalse(AiBaseUrl.isAllowed("not a url"))
+    }
 }

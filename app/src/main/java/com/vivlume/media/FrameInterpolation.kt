@@ -418,6 +418,17 @@ class FrameInterpolator(
     private var progBgFill = 0
     private var progInterp = 0
     private var fbo = 0
+    // کش مکان uniform/attribute (0.0.30): جست‌وجوی رشته‌ای هر فریم حذف شد
+    private val uniformCache = HashMap<Pair<Int, String>, Int>()
+    private val attribCache = HashMap<Pair<Int, String>, Int>()
+    private val surfSizeW = IntArray(1)
+    private val surfSizeH = IntArray(1)
+
+    private fun uniform(prog: Int, name: String): Int =
+        uniformCache.getOrPut(prog to name) { GLES20.glGetUniformLocation(prog, name) }
+
+    private fun attrib(prog: Int, name: String): Int =
+        attribCache.getOrPut(prog to name) { GLES20.glGetAttribLocation(prog, name) }
     private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder())
         .asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
 
@@ -478,19 +489,51 @@ class FrameInterpolator(
     private var statSince = 0L
     private var firstFrameLogged = false
 
-    /** شروع نخ GL و ساخت سطح ورودی؛ همگام (حداکثر ۳ ثانیه) */
-    fun start(): Surface {
+    @Volatile private var startState = 0 // ۰ شروع‌نشده ۱ در حال شروع ۲ آماده ۳ خطا
+    val isReady: Boolean get() = startState == 2
+
+    /**
+     * شروع ناهمگام نخ GL (0.0.30): نخ اصلی قفل نمی‌شود؛ سطح ورودی با
+     * [onReady] روی نخ اصلی تحویل داده می‌شود. خطا یا timeout سه‌ثانیه‌ای
+     * نخ GL را می‌بندد و [onError] را صدا می‌زند تا پخش عادی ادامه یابد.
+     */
+    fun startAsync(onReady: (Surface) -> Unit) {
+        if (startState == 2) { inputSurface?.let(onReady); return }
+        if (startState == 1 || released) return
+        startState = 1
         thread.start()
         gl = Handler(thread.looper)
-        val latch = CountDownLatch(1)
-        var error: Throwable? = null
-        gl.post {
-            try { initGl() } catch (t: Throwable) { error = t }
-            latch.countDown()
+        val timeout = Runnable {
+            if (startState == 1) {
+                startState = 3
+                fail("راه‌اندازی GL", IllegalStateException("راه‌اندازی GL فریم‌ساز طول کشید"))
+                release()
+            }
         }
-        if (!latch.await(3, TimeUnit.SECONDS)) throw IllegalStateException("راه‌اندازی GL فریم‌ساز طول کشید")
-        error?.let { throw it }
-        return inputSurface ?: throw IllegalStateException("سطح ورودی فریم‌ساز ساخته نشد")
+        mainHandler.postDelayed(timeout, 3_000)
+        gl.post {
+            try {
+                initGl()
+                val surface = inputSurface
+                    ?: throw IllegalStateException("سطح ورودی فریم‌ساز ساخته نشد")
+                mainHandler.post {
+                    mainHandler.removeCallbacks(timeout)
+                    if (startState == 1 && !released) {
+                        startState = 2
+                        onReady(surface)
+                    }
+                }
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    mainHandler.removeCallbacks(timeout)
+                    if (startState == 1) {
+                        startState = 3
+                        fail("راه‌اندازی GL", t)
+                        release()
+                    }
+                }
+            }
+        }
     }
 
     fun setVideoSize(width: Int, height: Int) {
@@ -526,10 +569,13 @@ class FrameInterpolator(
         gl.post { clearFrames(); clock.reset() }
     }
 
-    /** اتصال/قطع خروجی؛ قطع همگام است تا سطح برای ExoPlayer آزاد شود */
+    /**
+     * اتصال خروجی ناهمگام است؛ قطع (null) انتظار محدود دارد تا سطح
+     * TextureView واقعاً آزاد شود و ExoPlayer بتواند همان را بگیرد.
+     */
     fun setOutput(target: SurfaceTexture?) {
-        if (released) return
-        val latch = CountDownLatch(1)
+        if (released || startState == 0) return
+        val latch = if (target == null) CountDownLatch(1) else null
         gl.post {
             try {
                 outputGeneration++
@@ -537,21 +583,24 @@ class FrameInterpolator(
                 outputTarget = target
                 if (target != null && !failed) tryCreateWindow(outputGeneration, 0)
             } catch (t: Throwable) { fail("اتصال خروجی", t) }
-            latch.countDown()
+            latch?.countDown()
         }
-        latch.await(1500, TimeUnit.MILLISECONDS)
+        latch?.await(1500, TimeUnit.MILLISECONDS)
     }
 
+    /** آزادسازی ناهمگام: پاک‌سازی GL روی نخ خودش و بعد بستن همان نخ */
     fun release() {
         if (released) return
         released = true
-        val latch = CountDownLatch(1)
-        gl.post {
-            try { releaseGl() } catch (_: Throwable) { }
-            latch.countDown()
+        if (startState == 0) return
+        try {
+            gl.post {
+                try { releaseGl() } catch (_: Throwable) { }
+                thread.quitSafely()
+            }
+        } catch (_: Exception) {
+            thread.quitSafely()
         }
-        latch.await(1500, TimeUnit.MILLISECONDS)
-        thread.quitSafely()
     }
 
     // ---------------- نخ GL ----------------
@@ -769,7 +818,7 @@ class FrameInterpolator(
     }
 
     private fun drawQuad(prog: Int) {
-        val loc = GLES20.glGetAttribLocation(prog, "aPos")
+        val loc = attrib(prog, "aPos")
         GLES20.glEnableVertexAttribArray(loc)
         GLES20.glVertexAttribPointer(loc, 2, GLES20.GL_FLOAT, false, 0, quad)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -779,14 +828,14 @@ class FrameInterpolator(
     private fun sampler(prog: Int, name: String, unit: Int, texId: Int, target: Int = GLES20.GL_TEXTURE_2D) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + unit)
         GLES20.glBindTexture(target, texId)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, name), unit)
+        GLES20.glUniform1i(uniform(prog, name), unit)
     }
 
     private fun copyInput(slot: Slot) {
         bindTarget(slot.tex, storeW, storeH)
         GLES20.glUseProgram(progCopy)
         sampler(progCopy, "uTex", 0, oesTex, GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(progCopy, "uSt"), 1, false, stMatrix, 0)
+        GLES20.glUniformMatrix4fv(uniform(progCopy, "uSt"), 1, false, stMatrix, 0)
         drawQuad(progCopy)
     }
 
@@ -794,7 +843,7 @@ class FrameInterpolator(
         bindTarget(slot.l4, l4W, l4H)
         GLES20.glUseProgram(progLuma4)
         sampler(progLuma4, "uTex", 0, slot.tex)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(progLuma4, "uSrcTexel"), 1f / storeW, 1f / storeH)
+        GLES20.glUniform2f(uniform(progLuma4, "uSrcTexel"), 1f / storeW, 1f / storeH)
         drawQuad(progLuma4)
         bindTarget(slot.l8, l8W, l8H)
         GLES20.glUseProgram(progDown2)
@@ -880,17 +929,17 @@ class FrameInterpolator(
         sampler(progMask, "uLB", 1, b.l4)
         sampler(progMask, "uFlow", 2, b.flow)
         sampler(progMask, "uOcc", 3, if (b.hasOcc) b.occ else b.l8)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progMask, "uOccOn"),
+        GLES20.glUniform1f(uniform(progMask, "uOccOn"),
             if (b.hasOcc) 1f else 0f)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(progMask, "uTexel"), 1f / l4W, 1f / l4H)
+        GLES20.glUniform2f(uniform(progMask, "uTexel"), 1f / l4W, 1f / l4H)
         drawQuad(progMask)
         bindTarget(b.mask, l4W, l4H)
         GLES20.glUseProgram(progMaskDilate)
         sampler(progMaskDilate, "uMask", 0, refineTex)
         sampler(progMaskDilate, "uFlow", 1, b.flow)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progMaskDilate, "uBandScale"),
+        GLES20.glUniform1f(uniform(progMaskDilate, "uBandScale"),
             1f)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(progMaskDilate, "uTexel"), 1f / l4W, 1f / l4H)
+        GLES20.glUniform2f(uniform(progMaskDilate, "uTexel"), 1f / l4W, 1f / l4H)
         drawQuad(progMaskDilate)
         if (timed) { GLES20.glFinish(); maskMs = (System.nanoTime() - t0) / 1e6 }
         buildBackgroundFill(a, b, timed)
@@ -916,7 +965,7 @@ class FrameInterpolator(
             sampler(progBgFill, "uPrev", 2, if (src == 0) b.flow else src)
             sampler(progBgFill, "uLA", 3, a.l4)
             sampler(progBgFill, "uLB", 4, b.l4)
-            GLES20.glUniform1f(GLES20.glGetUniformLocation(progBgFill, "uFirst"),
+            GLES20.glUniform1f(uniform(progBgFill, "uFirst"),
                 if (step == 0) 1f else 0f)
             drawQuad(progBgFill)
             src = dst
@@ -969,7 +1018,7 @@ class FrameInterpolator(
         sampler(progStats, "uA", 0, a.l16)
         sampler(progStats, "uB", 1, b.l16)
         sampler(progStats, "uFlow", 2, coarseTex)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(progStats, "uSize"), l16W.toFloat(), l16H.toFloat())
+        GLES20.glUniform2f(uniform(progStats, "uSize"), l16W.toFloat(), l16H.toFloat())
         drawQuad(progStats)
         val t0 = System.nanoTime()
         if (!statsAsync) {
@@ -1082,14 +1131,14 @@ class FrameInterpolator(
         bindTarget(out, l16W, l16H)
         GLES20.glUseProgram(progCoarse)
         sampler(progCoarse, "uA", 0, a.l16); sampler(progCoarse, "uB", 1, b.l16)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(progCoarse, "uTexel"), 1f / l16W, 1f / l16H)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCoarse, "uWa"), wa)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCoarse, "uWb"), wb)
+        GLES20.glUniform2f(uniform(progCoarse, "uTexel"), 1f / l16W, 1f / l16H)
+        GLES20.glUniform1f(uniform(progCoarse, "uWa"), wa)
+        GLES20.glUniform1f(uniform(progCoarse, "uWb"), wb)
         val cen = a.hasCensus && b.hasCensus
         sampler(progCoarse, "uCA", 2, if (cen) a.c16 else a.l16)
         sampler(progCoarse, "uCB", 3, if (cen) b.c16 else b.l16)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCoarse, "uCensus"), if (cen) CENSUS_WEIGHT else 0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCoarse, "uCensusFull"), 1f)
+        GLES20.glUniform1f(uniform(progCoarse, "uCensus"), if (cen) CENSUS_WEIGHT else 0f)
+        GLES20.glUniform1f(uniform(progCoarse, "uCensusFull"), 1f)
         drawQuad(progCoarse)
     }
 
@@ -1099,17 +1148,17 @@ class FrameInterpolator(
         GLES20.glUseProgram(progRefine)
         sampler(progRefine, "uA", 0, la); sampler(progRefine, "uB", 1, lb)
         sampler(progRefine, "uCoarse", 2, prevFlow)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(progRefine, "uTexel"), 1f / w, 1f / h)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progRefine, "uScale"), scale)
+        GLES20.glUniform2f(uniform(progRefine, "uTexel"), 1f / w, 1f / h)
+        GLES20.glUniform1f(uniform(progRefine, "uScale"), scale)
         sampler(progRefine, "uPrevT", 3, if (temporal != 0) temporal else prevFlow)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progRefine, "uHasPrevT"), if (temporal != 0) 1f else 0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progRefine, "uWa"), wa)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progRefine, "uWb"), wb)
+        GLES20.glUniform1f(uniform(progRefine, "uHasPrevT"), if (temporal != 0) 1f else 0f)
+        GLES20.glUniform1f(uniform(progRefine, "uWa"), wa)
+        GLES20.glUniform1f(uniform(progRefine, "uWb"), wb)
         val cen = ca != 0 && cb != 0
         sampler(progRefine, "uCA", 4, if (cen) ca else la)
         sampler(progRefine, "uCB", 5, if (cen) cb else lb)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progRefine, "uCensus"), if (cen) CENSUS_WEIGHT else 0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progRefine, "uCensusFull"), if (taps >= 5) 1f else 0f)
+        GLES20.glUniform1f(uniform(progRefine, "uCensus"), if (cen) CENSUS_WEIGHT else 0f)
+        GLES20.glUniform1f(uniform(progRefine, "uCensusFull"), if (taps >= 5) 1f else 0f)
         drawQuad(progRefine)
     }
 
@@ -1202,10 +1251,9 @@ class FrameInterpolator(
         val timed = b != null && (drawTimingCounter++ % 120) == 0
         val t0 = if (timed) { GLES20.glFinish(); System.nanoTime() } else 0L
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
-        val w = IntArray(1); val h = IntArray(1)
-        EGL14.eglQuerySurface(display, window, EGL14.EGL_WIDTH, w, 0)
-        EGL14.eglQuerySurface(display, window, EGL14.EGL_HEIGHT, h, 0)
-        GLES20.glViewport(0, 0, w[0], h[0])
+        EGL14.eglQuerySurface(display, window, EGL14.EGL_WIDTH, surfSizeW, 0)
+        EGL14.eglQuerySurface(display, window, EGL14.EGL_HEIGHT, surfSizeH, 0)
+        GLES20.glViewport(0, 0, surfSizeW[0], surfSizeH[0])
         GLES20.glUseProgram(progInterp)
         sampler(progInterp, "uA", 0, a.tex)
         sampler(progInterp, "uB", 1, (b ?: a).tex)
@@ -1214,8 +1262,8 @@ class FrameInterpolator(
         sampler(progInterp, "uLB", 4, (b ?: a).l4)
         sampler(progInterp, "uMask", 5, (b ?: a).mask)
         sampler(progInterp, "uBg", 6, (b ?: a).bg)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progInterp, "uAlpha"), if (b == null) 0f else alpha)
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(progInterp, "uFlowSize"), l4W.toFloat(), l4H.toFloat())
+        GLES20.glUniform1f(uniform(progInterp, "uAlpha"), if (b == null) 0f else alpha)
+        GLES20.glUniform2f(uniform(progInterp, "uFlowSize"), l4W.toFloat(), l4H.toFloat())
         drawQuad(progInterp)
         if (timed) { GLES20.glFinish(); drawMs = (System.nanoTime() - t0) / 1e6 }
         EGL14.eglSwapBuffers(display, window)

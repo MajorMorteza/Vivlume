@@ -789,6 +789,7 @@ object L10n {
         "چت پاک شد" to "Chat cleared",
         "در حال نوشتن…" to "Writing…",
         "کلید API معتبر نیست یا مدل/آدرس سرویس درست نیست؛ در تنظیمات دستیار بررسی کن." to "The API key is invalid or the model/service address is wrong; check the assistant settings.",
+        "آدرس پایهٔ سرویس باید https باشد تا کلید API متن‌باز نرود؛ http فقط برای localhost و شبکهٔ محلی مجاز است." to "The service base address must use https so the API key is never sent in plain text; http is only allowed for localhost and local networks.",
         "سهمیه یا محدودیت نرخ ارائه‌دهنده تمام شده؛ کمی بعد دوباره تلاش کن." to "Provider quota or rate limit reached; try again later.",
         "سرور ارائه‌دهنده خطا داد؛ کمی بعد دوباره تلاش کن." to "The provider server returned an error; try again later.",
         "پاسخ خالی از دستیار رسید؛ دوباره تلاش کن." to "The assistant returned an empty reply; try again.",

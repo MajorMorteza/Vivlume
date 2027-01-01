@@ -35,6 +35,34 @@ enum class AiProvider(val id: String, val title: String, val defaultModel: Strin
 
 data class AiMessage(val role: String, val text: String) // system|user|assistant
 
+/**
+ * اعتبارسنجی آدرس پایهٔ AI (0.0.30): کلید API فقط روی https می‌رود؛
+ * http فقط برای localhost/شبکهٔ محلیِ صریح مجاز است تا سرویس محلی
+ * (مثل Ollama روی شبکهٔ خانه) نشکند، ولی کلید به اینترنت متن‌باز نرود.
+ */
+object AiBaseUrl {
+    fun isAllowed(raw: String): Boolean {
+        val url = raw.trim()
+        if (url.isEmpty()) return true
+        val uri = try { java.net.URI(url) } catch (_: Exception) { return false }
+        val host = uri.host?.lowercase() ?: return false
+        return when (uri.scheme?.lowercase()) {
+            "https" -> true
+            "http" -> isLocalHost(host)
+            else -> false
+        }
+    }
+
+    fun isLocalHost(host: String): Boolean {
+        val h = host.lowercase().trim('[', ']')
+        if (h == "localhost" || h == "::1" || h.endsWith(".local")) return true
+        val parts = h.split('.').map { it.toIntOrNull() }
+        if (parts.size != 4 || parts.any { it == null || it !in 0..255 }) return false
+        val a = parts[0]!!; val b = parts[1]!!
+        return a == 127 || a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
+    }
+}
+
 object AiPrompts {
     fun system(langFa: Boolean): String =
         (if (langFa)
@@ -383,6 +411,7 @@ object AiClient {
         if (model.isBlank()) return Result.Err("key")
         val base = prefs.aiBaseUrl.ifBlank { provider.defaultBaseUrl }
         if (base.isBlank()) return Result.Err("key")
+        if (!AiBaseUrl.isAllowed(base)) return Result.Err("insecure")
 
         // یک ارسال؛ خروجی (کد HTTP، بدنه) — کلید هرگز در لاگ نمی‌آید
         fun post(useCache: Boolean): Pair<Int, String> {
@@ -464,6 +493,7 @@ object AiClient {
         val key = AiKeyStore.decrypt(prefs.aiKeyEnc) ?: return ModelsResult.Err("key")
         val base = prefs.aiBaseUrl.ifBlank { provider.defaultBaseUrl }
         if (base.isBlank()) return ModelsResult.Err("key")
+        if (!AiBaseUrl.isAllowed(base)) return ModelsResult.Err("insecure")
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(AiProtocol.modelsEndpoint(provider, base))
@@ -514,6 +544,7 @@ object AiClient {
 
     fun errorText(kind: String): String = L10n.t(when (kind) {
         "key" -> "کلید API معتبر نیست یا مدل/آدرس سرویس درست نیست؛ در تنظیمات دستیار بررسی کن."
+        "insecure" -> "آدرس پایهٔ سرویس باید https باشد تا کلید API متن‌باز نرود؛ http فقط برای localhost و شبکهٔ محلی مجاز است."
         "quota" -> "سهمیه یا محدودیت نرخ ارائه‌دهنده تمام شده؛ کمی بعد دوباره تلاش کن."
         "server" -> "سرور ارائه‌دهنده خطا داد؛ کمی بعد دوباره تلاش کن."
         "empty" -> "پاسخ خالی از دستیار رسید؛ دوباره تلاش کن."

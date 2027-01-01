@@ -157,6 +157,7 @@ class MusicActivity : Activity() {
         handler.removeCallbacks(ticker)
         MusicPlayer.removeListener(playerListener)
         saveLastState()
+        io.shutdownNow()
         super.onDestroy()
     }
 
@@ -1603,7 +1604,7 @@ class MusicActivity : Activity() {
         artistPage.visibility = View.VISIBLE
         Motion.fadeSlideIn(artistPage, fromYDp = 30f, dur = 340, fromScale = 0.98f)
         refreshPlaybackUi()
-        AppLog.i("Music", "صفحهٔ هنرمند باز شد: $name (${artistSongs.size} آهنگ)")
+        AppLog.i("Music", "صفحهٔ هنرمند باز شد (${artistSongs.size} آهنگ)")
     }
 
     private fun closeArtistPage() {

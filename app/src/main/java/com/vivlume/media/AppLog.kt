@@ -21,6 +21,9 @@ import java.io.StringWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * لاگ داخلی برنامه (نسخهٔ ۱٫۳).
@@ -30,13 +33,53 @@ import java.util.Locale
  * کد و علت کامل، اطلاعات دیکدر/فایل و تغییر تنظیمات) با زمان ثبت و در
  * حافظهٔ داخلی برنامه نگه داشته می‌شوند (آخرین [MAX_ENTRIES] ورودی).
  */
+/**
+ * پاک‌سازی لاگ (0.0.30): توکن و کوئری URL، هدر حساس و نشانی فایل/گاوصندوق
+ * هرگز در لاگ نمی‌نشینند؛ هم هنگام ثبت و هم هنگام export اعمال می‌شود
+ * تا لاگ‌های قدیمی روی گوشی هم تمیز بیرون بروند.
+ */
+object LogSanitizer {
+    private val urlRegex = Regex("""(?i)\b(https?|content|file|vault)://[^\s"'<>()\[\]{}|]+""")
+    private val bearerRegex = Regex("""(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}""")
+    private val headerRegex = Regex(
+        """(?i)\b(Authorization|Proxy-Authorization|Cookie|X-Api-Key|Api-Key|X-Auth-Token)\s*[:=]\s*[^\s,;]+""")
+    private val paramRegex = Regex(
+        """(?i)\b(token|access_token|api[_-]?key|key|secret|password|auth|signature|sig)=([^\s&"',;]+)""")
+
+    fun sanitize(text: String): String {
+        var out = urlRegex.replace(text) { m ->
+            val scheme = m.groupValues[1].lowercase()
+            if (scheme == "http" || scheme == "https") {
+                // فقط طرح و میزبان؛ مسیر (نام فایل) و کوئری (توکن) حذف
+                val host = try { java.net.URI(m.value).host } catch (_: Exception) { null }
+                if (host.isNullOrBlank()) "$scheme://…" else "$scheme://$host/…"
+            } else {
+                // content/file/vault: هیچ نام یا شناسه‌ای نمی‌ماند
+                "$scheme://…"
+            }
+        }
+        out = bearerRegex.replace(out) { "${it.groupValues[1]} …" }
+        out = headerRegex.replace(out) { "${it.groupValues[1]}: …" }
+        out = paramRegex.replace(out) { "${it.groupValues[1]}=…" }
+        return out
+    }
+}
+
 object AppLog {
     private const val MAX_ENTRIES = 500
     private const val FILE_NAME = "app-log.txt"
     private val lock = Any()
     private var file: File? = null
     private val entries = ArrayDeque<String>()
+    private val pending = ArrayDeque<String>()
+    private var fileEntryCount = 0
+    private var rewriteNeeded = false
+    private var flushScheduled: ScheduledFuture<*>? = null
     private val timeFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+    // نوشتن فقط روی این نخ؛ نخ اصلی و نخ GL هرگز منتظر دیسک نمی‌مانند
+    private val writer = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "vivlume-log-writer").apply { isDaemon = true }
+    }
 
     @Volatile private var crashHandlerInstalled = false
     @Volatile private var appCtx: Context? = null
@@ -50,7 +93,11 @@ object AppLog {
             try {
                 file?.takeIf { it.exists() }?.readLines()?.let { lines ->
                     entries.clear()
-                    entries.addAll(lines.takeLast(MAX_ENTRIES))
+                    // لاگ قدیمی هم پاک‌سازی می‌شود و فایل بازنویسی خواهد شد
+                    entries.addAll(lines.takeLast(MAX_ENTRIES).map { LogSanitizer.sanitize(it) })
+                    fileEntryCount = entries.size
+                    rewriteNeeded = true
+                    scheduleFlushLocked()
                 }
             } catch (e: Exception) { /* لاگ قبلی خوانده نشد */ }
         }
@@ -70,6 +117,7 @@ object AppLog {
             try {
                 e("Crash", "برنامه کرش کرد (نخ ${thread.name}): " +
                     "${error.javaClass.simpleName}: ${error.message}", error)
+                flushBlocking()
                 // پرچم کرش برای ارسال خودکار لاگ در اجرای بعدی (۱٫۱۳٫۰)
                 appCtx?.let { File(it.filesDir, LogUpload.CRASH_FLAG).writeText("1") }
             } catch (ignored: Exception) { }
@@ -82,38 +130,69 @@ object AppLog {
     fun e(tag: String, message: String, error: Throwable? = null) = add("ERROR", tag, message, error)
 
     private fun add(level: String, tag: String, message: String, error: Throwable?) {
-        val stamp = timeFmt.format(Date())
+        val stamp = synchronized(timeFmt) { timeFmt.format(Date()) }
         val detail = if (error != null) "\n" + stackTrace(error).trimEnd() else ""
-        // هر ورودی یک بلوک چندخطی است؛ برای سادگی ذخیره، خط‌های ادامه با دو فاصله شروع می‌شوند
-        val entry = "[$stamp] $level/$tag: $message$detail"
+        val entry = LogSanitizer.sanitize("[$stamp] $level/$tag: $message$detail")
         synchronized(lock) {
             entries.addLast(entry)
+            pending.addLast(entry)
             while (entries.size > MAX_ENTRIES) entries.removeFirst()
-            persistLocked()
+            scheduleFlushLocked()
         }
         android.util.Log.println(
             when (level) { "ERROR" -> android.util.Log.ERROR; "WARN" -> android.util.Log.WARN; else -> android.util.Log.INFO },
-            "Vivlume/$tag", message + detail
+            "Vivlume/$tag", entry.substringAfter(": ", entry)
         )
     }
 
-    private fun persistLocked() {
+    /** debounce یک‌ثانیه‌ای: چند لاگ پشت سر هم یک نوشتن می‌شوند */
+    private fun scheduleFlushLocked() {
+        if (flushScheduled?.isDone == false) return
+        flushScheduled = writer.schedule({ flush() }, 1, TimeUnit.SECONDS)
+    }
+
+    private fun flush() {
+        val toAppend: List<String>
+        val snapshot: List<String>?
+        synchronized(lock) {
+            flushScheduled = null
+            toAppend = pending.toList(); pending.clear()
+            // چرخش فایل وقتی از دو برابر سقف گذشت: بازنویسی کامل روی نخ نویسنده
+            snapshot = if (rewriteNeeded || fileEntryCount + toAppend.size > MAX_ENTRIES * 2) {
+                rewriteNeeded = false
+                entries.toList()
+            } else null
+            if (snapshot != null) fileEntryCount = snapshot.size
+            else fileEntryCount += toAppend.size
+        }
+        val f = file ?: return
         try {
-            file?.writeText(entries.joinToString("\n"))
+            if (snapshot != null) {
+                f.writeText(snapshot.joinToString("\n") + if (snapshot.isEmpty()) "" else "\n")
+            } else if (toAppend.isNotEmpty()) {
+                f.appendText(toAppend.joinToString("\n") + "\n")
+            }
         } catch (e: Exception) { /* ذخیرهٔ لاگ نباید برنامه را خراب کند */ }
     }
 
+    /** فقط برای کرش و export فوری؛ روی نخ نویسنده اجرا و منتظر می‌ماند */
+    fun flushBlocking() {
+        try { writer.submit { flush() }.get(2, TimeUnit.SECONDS) } catch (_: Exception) { }
+    }
+
     fun allText(): String = synchronized(lock) {
-        if (entries.isEmpty()) "هنوز لاگی ثبت نشده است." else entries.joinToString("\n")
+        if (entries.isEmpty()) "هنوز لاگی ثبت نشده است."
+        else LogSanitizer.sanitize(entries.joinToString("\n"))
     }
 
     fun count(): Int = synchronized(lock) { entries.size }
 
     fun clear() {
         synchronized(lock) {
-            entries.clear()
-            try { file?.delete() } catch (e: Exception) { /* نادیده */ }
+            entries.clear(); pending.clear(); fileEntryCount = 0; rewriteNeeded = false
+            flushScheduled?.cancel(false); flushScheduled = null
         }
+        writer.execute { try { file?.delete() } catch (e: Exception) { /* نادیده */ } }
     }
 
     fun versionName(ctx: Context): String = try {
@@ -124,7 +203,8 @@ object AppLog {
     fun exportText(ctx: Context): String = buildString {
         append(LogShare.header(
             versionName(ctx), Build.MANUFACTURER, Build.MODEL,
-            Build.VERSION.RELEASE, Build.VERSION.SDK_INT, timeFmt.format(Date())
+            Build.VERSION.RELEASE, Build.VERSION.SDK_INT,
+            synchronized(timeFmt) { timeFmt.format(Date()) }
         ))
         append(allText())
     }
@@ -203,11 +283,11 @@ fun sendLogToDeveloper(ctx: Context, errorDetail: String? = null) {
         // فایل‌های قدیمی لاگ در کش پاک شوند تا انباشته نشوند
         dir.listFiles()?.forEach { if (it.name != name) it.delete() }
         File(dir, name).apply {
-            writeText(LogShare.fileText(AppLog.exportText(ctx), errorDetail))
+            writeText(LogSanitizer.sanitize(LogShare.fileText(AppLog.exportText(ctx), errorDetail)))
         }
     } catch (e: Exception) {
         AppLog.e("LogShare", "ساختن فایل لاگ ناموفق بود", e)
-        copyText(ctx, LogShare.CAPTION, LogShare.fileText(AppLog.exportText(ctx), errorDetail))
+        copyText(ctx, LogShare.CAPTION, LogSanitizer.sanitize(LogShare.fileText(AppLog.exportText(ctx), errorDetail)))
         return
     }
     val uri = try {
@@ -215,7 +295,7 @@ fun sendLogToDeveloper(ctx: Context, errorDetail: String? = null) {
             ctx, "${ctx.packageName}.fileprovider", file)
     } catch (e: Exception) {
         AppLog.e("LogShare", "FileProvider ناموفق بود", e)
-        copyText(ctx, LogShare.CAPTION, LogShare.fileText(AppLog.exportText(ctx), errorDetail))
+        copyText(ctx, LogShare.CAPTION, LogSanitizer.sanitize(LogShare.fileText(AppLog.exportText(ctx), errorDetail)))
         return
     }
     val installed = LogShare.TELEGRAM_PACKAGES.filter { pkg ->
@@ -251,7 +331,7 @@ fun sendLogToDeveloper(ctx: Context, errorDetail: String? = null) {
             ctx.startActivity(Intent.createChooser(fallback, L10n.t("ارسال لاگ به سازنده")))
         } catch (e2: Exception) {
             AppLog.e("LogShare", "اشتراک‌گذاری لاگ ناموفق بود", e2)
-            copyText(ctx, LogShare.CAPTION, LogShare.fileText(AppLog.exportText(ctx), errorDetail))
+            copyText(ctx, LogShare.CAPTION, LogSanitizer.sanitize(LogShare.fileText(AppLog.exportText(ctx), errorDetail)))
         }
     }
 }

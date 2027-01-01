@@ -117,6 +117,11 @@ class TvActivity : Activity() {
         ensurePermissionAndLoad()
     }
 
+    override fun onDestroy() {
+        io.shutdownNow()
+        super.onDestroy()
+    }
+
     override fun onResume() {
         super.onResume()
         // برگشت از پلیر/تنظیمات: ادامهٔ تماشا و پالت تازه شود
@@ -388,10 +393,12 @@ class TvActivity : Activity() {
 
     private fun play(uri: Uri, title: String) {
         prefs.addRecent(uri.toString(), title)
-        AppLog.i("TV", "پخش از حالت تلویزیون: $title")
+        AppLog.i("TV", "پخش از حالت تلویزیون")
         startActivity(Intent(this, PlayerActivity::class.java).apply {
             putExtra(PlayerActivity.EXTRA_URI, uri.toString())
             putExtra(PlayerActivity.EXTRA_TITLE, title)
+            putExtra(InternalPlayerLaunch.EXTRA_TOKEN,
+                InternalPlayerLaunch.register(uri.toString()))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
     }

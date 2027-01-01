@@ -35,7 +35,10 @@ class Prefs(ctx: Context) {
     var lutEnabled: Boolean get() = sp.getBoolean("lut_on", false); set(v) = sp.edit().putBoolean("lut_on", v).apply()
     var lutIntensity: Float get() = sp.getFloat("lut_intensity", 1f); set(v) = sp.edit().putFloat("lut_intensity", v).apply()
     var lutName: String get() = sp.getString("lut_name", "") ?: ""; set(v) = sp.edit().putString("lut_name", v).apply()
+    /** متن LUT قدیمی؛ فقط برای مهاجرت به فایل خوانده و بعد پاک می‌شود */
     var lutText: String get() = sp.getString("lut_text", "") ?: ""; set(v) = sp.edit().putString("lut_text", v).apply()
+    /** مسیر نسبی فایل LUT سفارشی در filesDir (0.0.30) */
+    var lutFilePath: String get() = sp.getString("lut_file", "") ?: ""; set(v) = sp.edit().putString("lut_file", v).apply()
     // نسخهٔ ۱٫۵ — منبع LUT: "none" | "preset:<id>" | "custom" (ببینید LutPresets)
     var lutSource: String get() = sp.getString("lut_source", "") ?: ""; set(v) = sp.edit().putString("lut_source", v).apply()
     // نسخهٔ ۱٫۹٫۰ — شارپنینگ AMD CAS (آخر زنجیرهٔ افکت، فقط وقتی روشن است)

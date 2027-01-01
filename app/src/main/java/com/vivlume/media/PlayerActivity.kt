@@ -50,6 +50,8 @@ class PlayerActivity : Activity() {
     private lateinit var tapLeft: LinearLayout
     private lateinit var tapRight: LinearLayout
     private var videoUri: Uri? = null
+    /** شروع از داخل Vivlume بوده؟ فقط آن‌وقت هدرهای ذخیره‌شده اعمال می‌شوند */
+    private var internalLaunch = false
     private var videoTitle: String = "ویدیو"
     private var locked = false
     private var controlsVisible = true
@@ -165,6 +167,12 @@ class PlayerActivity : Activity() {
         videoUri = intent.getStringExtra(EXTRA_URI)?.let { Uri.parse(it) } ?: intent.data
         videoTitle = intent.getStringExtra(EXTRA_TITLE) ?: "ویدیو"
         if (videoUri == null) { finish(); return }
+        internalLaunch = InternalPlayerLaunch.consume(
+            intent.getStringExtra(InternalPlayerLaunch.EXTRA_TOKEN), videoUri.toString())
+        // پخش گاوصندوق: فریم در Recents و اسکرین‌شات دیده نشود
+        if (videoUri?.scheme == VaultStore.SCHEME) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         buildUi()
         initPlayer()
         updateTechOverlay()
@@ -545,15 +553,14 @@ class PlayerActivity : Activity() {
         if (stream) {
             // استریم URL: هدر/User-Agent سفارشی + بافر قابل تنظیم؛
             // DefaultMediaSourceFactory نوع HLS/DASH/پیش‌رونده را خودش تشخیص می‌دهد
-            val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(15_000)
-                .setReadTimeoutMs(30_000)
-            if (prefs.streamUserAgent.isNotBlank()) {
-                httpFactory.setUserAgent(prefs.streamUserAgent.trim())
-            }
-            val headers = StreamHeaders.parse(prefs.streamHeaders)
-            if (headers.isNotEmpty()) httpFactory.setDefaultRequestProperties(headers)
+            // هدر ذخیره‌شده فقط برای شروع داخلی و میزبان مقصد؛ ریدایرکت
+            // https→http و نشت هدر حساس به میزبان دیگر در GuardedHttpDataSource
+            val headers = if (internalLaunch) StreamHeaders.parse(prefs.streamHeaders)
+                else emptyMap()
+            val httpFactory = GuardedHttpDataSource.Factory(
+                userAgent = if (internalLaunch) prefs.streamUserAgent.trim().ifBlank { null } else null,
+                customHeaders = headers,
+                destinationHost = videoUri?.host)
             val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(this, httpFactory)
             builder.setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
@@ -565,7 +572,7 @@ class PlayerActivity : Activity() {
                     .build())
             AppLog.i("Stream", "استریم شروع شد: نوع=${StreamUrl.kindNameFa(StreamUrl.kindOf(videoUri.toString()))} " +
                 "بافر=${prefs.streamBufferSec}ثانیه هدر=${headers.size} " +
-                "User-Agent=${if (prefs.streamUserAgent.isBlank()) "پیش‌فرض" else "سفارشی"} " +
+                "User-Agent=${if (!internalLaunch || prefs.streamUserAgent.isBlank()) "پیش‌فرض" else "سفارشی"} " +
                 "دیکدرنرم‌افزاری=${prefs.streamPreferSoftware}")
         } else if (videoUri?.scheme == VaultStore.SCHEME) {
             // پخش از گاوصندوق: رمزگشایی تکه‌تکه در حافظه، بدون فایل سادهٔ موقت
@@ -648,7 +655,8 @@ class PlayerActivity : Activity() {
         }
         p.setPlaybackSpeed(prefs.speed)
         val uri = videoUri!!
-        AppLog.i("Player", "شروع پخش: «$videoTitle» uri=$uri منبع=${sourceFa()} " +
+        // نام و نشانی در لاگ نمی‌آید (گاوصندوق/فایل محلی/توکن استریم)
+        AppLog.i("Player", "شروع پخش: منبع=${sourceFa()} " +
             "افکت‌تصویر=${if (effectsInstalled) "فعال" else "خاموش"} " +
             "خط‌لوله‌افکت=${if (effectsPipelinePrimed) "آماده" else "آماده‌نیست"} " +
             "(روشنایی=${prefs.brightnessAdj} کنتراست=${prefs.contrastAdj} اشباع=${prefs.saturationAdj} " +
@@ -795,15 +803,33 @@ class PlayerActivity : Activity() {
         if (want) routeThroughInterpolator(p, reason) else routeNative(p, reason)
     }
 
+    private var interpStarting = false
+
     private fun routeThroughInterpolator(p: ExoPlayer, reason: String) {
         val tv = playerView.videoSurfaceView as? android.view.TextureView ?: run {
             AppLog.w("Interp", "سطح ویدیو TextureView نیست؛ فریم‌ساز روشن نشد")
             return
         }
-        try {
-            val interp = interpolator ?: FrameInterpolator(displayRefreshHz()) { where, t ->
+        // شروع ناهمگام (0.0.30): تا سطح ورودی آماده نشده پخش عادی ادامه
+        // دارد و نخ اصلی قفل نمی‌شود؛ آماده که شد همین مسیر دوباره می‌آید
+        val existing = interpolator
+        if (existing == null || !existing.isReady) {
+            if (interpStarting) return
+            interpStarting = true
+            val interp = existing ?: FrameInterpolator(displayRefreshHz()) { where, t ->
                 onInterpolatorFailed(where, t)
-            }.also { it.start(); interpolator = it }
+            }.also { interpolator = it }
+            interp.startAsync {
+                interpStarting = false
+                if (!destroying && player === p) {
+                    updateInterpolationRouting("سطح فریم‌ساز آماده شد")
+                }
+            }
+            AppLog.i("Interp", "فریم‌ساز در پس‌زمینه در حال آماده‌شدن است ($reason)")
+            return
+        }
+        try {
+            val interp = existing
             interp.setVideoSize(storedVideoW, storedVideoH)
             interp.reset()
             // تصویر یک دورهٔ فریم عقب‌تر نمایش داده می‌شود تا فریم بعدی همیشه
@@ -838,6 +864,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun routeNative(p: ExoPlayer, reason: String) {
+        interpStarting = false
         detachInterpolationOutput(reason)
         val tv = playerView.videoSurfaceView as? android.view.TextureView
         if (tv != null) p.setVideoTextureView(tv)
@@ -910,8 +937,10 @@ class PlayerActivity : Activity() {
         if (destroying) return
         interpFailedForSession = true
         AppLog.e("Interp", "فریم‌ساز در «$where» خطا داد؛ این جلسه بدون فریم‌سازی ادامه می‌یابد", t)
+        interpStarting = false
         val p = player
         if (p != null && interpRouted) routeNative(p, "خطای فریم‌ساز")
+        else { interpolator?.release(); interpolator = null }
         toast("فریم‌سازی روی این گوشی کار نکرد و خاموش شد")
     }
 
@@ -2313,11 +2342,41 @@ class PlayerActivity : Activity() {
         startActivityForResult(intent, 40)
     }
 
+    /**
+     * خواندن LUT ذخیره‌شده در پس‌زمینه (0.0.30). متن قدیمی داخل
+     * SharedPreferences به فایل filesDir مهاجرت می‌کند و پاک می‌شود؛
+     * LUT مرتضی گم نمی‌شود. تا آماده‌شدن، پخش بدون LUT ادامه دارد و
+     * بعد افکت درجا اعمال می‌شود.
+     */
     private fun loadSavedLut() {
-        val text = prefs.lutText
-        if (text.isNotEmpty()) {
-            try { lut = LutParser.parse(text) } catch (e: Exception) { lut = null }
-        }
+        if (lut != null) return
+        Thread {
+            try {
+                val dir = java.io.File(filesDir, "luts").apply { mkdirs() }
+                val file = java.io.File(dir, "custom.cube")
+                val legacy = prefs.lutText
+                if (legacy.isNotEmpty()) {
+                    if (legacy.length <= LutParser.MAX_TEXT_CHARS) {
+                        file.writeText(legacy)
+                        prefs.lutFilePath = "luts/custom.cube"
+                    }
+                    prefs.lutText = ""
+                }
+                val target = prefs.lutFilePath.takeIf { it.isNotBlank() }
+                    ?.let { java.io.File(filesDir, it) } ?: file
+                if (!target.exists() || target.length() > LutParser.MAX_FILE_BYTES) return@Thread
+                val parsed = LutParser.parse(target.readText())
+                handler.post {
+                    if (destroying) return@post
+                    lut = parsed
+                    lastSyncedLutKey = null
+                    syncEffectsFromPrefs()
+                    refreshEffects("LUT ذخیره‌شده آماده شد")
+                }
+            } catch (e: Exception) {
+                AppLog.w("LUT", "خواندن LUT ذخیره‌شده ناموفق بود: ${e.javaClass.simpleName}")
+            }
+        }.apply { isDaemon = true; name = "vivlume-lut-load" }.start()
     }
 
     /** همگام‌سازی مقادیر افکت‌های ثابت با تنظیمات ذخیره‌شده (بدون نصب دوبارهٔ افکت) */
@@ -2335,7 +2394,8 @@ class PlayerActivity : Activity() {
 
     /** منبع مؤثر LUT با مهاجرت از انتخاب نسخهٔ ۱٫۴ (فایل فعال ← سفارشی) */
     private fun effectiveLutSource(): String =
-        LutPresets.effectiveSource(prefs.lutSource, prefs.lutEnabled, lut != null)
+        LutPresets.effectiveSource(prefs.lutSource, prefs.lutEnabled,
+            lut != null || prefs.lutFilePath.isNotBlank() || prefs.lutText.isNotEmpty())
 
     private fun syncLut() = syncLut(effectiveLutSource(), prefs.lutIntensity)
 
@@ -2400,31 +2460,57 @@ class PlayerActivity : Activity() {
         toast("زیرنویس خارجی بارگذاری شد")
     }
 
+    /** واردکردن LUT در پس‌زمینه با سقف حجم؛ ذخیره در filesDir، نه SharedPreferences */
     private fun importLut(uri: Uri) {
-        try {
-            val text = contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
-                ?: throw IllegalStateException("فایل خوانده نشد")
-            val parsed = LutParser.parse(text)
-            lut = parsed
-            prefs.lutText = text
-            prefs.lutName = displayName(uri)
-            AppLog.i("LUT", "LUT وارد شد: «${prefs.lutName}» اندازه=${parsed.size}")
-            val callback = onLutImported
-            if (callback != null) {
-                // داخل شیت تنظیم تصویر: پیش‌نمایش زنده، نهایی با دکمهٔ «اعمال»
-                callback()
-                toast("LUT «${prefs.lutName}» در پیش‌نمایش آمد؛ برای نهایی‌شدن «اعمال» را بزن")
-            } else {
-                prefs.lutSource = LutPresets.SOURCE_CUSTOM
-                prefs.lutEnabled = true
-                syncLut()
-                refreshEffects("وارد کردن LUT")
-                toast("LUT «${prefs.lutName}» اعمال شد (اندازه ${parsed.size})")
+        val name = displayName(uri)
+        Thread {
+            try {
+                val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(64 * 1024)
+                    var total = 0
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        require(total <= LutParser.MAX_FILE_BYTES) {
+                            "فایل LUT بیش از حد بزرگ است (حداکثر ${LutParser.MAX_FILE_BYTES / 1024 / 1024} مگابایت)"
+                        }
+                        out.write(buf, 0, n)
+                    }
+                    out.toByteArray()
+                } ?: throw IllegalStateException("فایل خوانده نشد")
+                val text = String(bytes, Charsets.UTF_8)
+                val parsed = LutParser.parse(text)
+                val dir = java.io.File(filesDir, "luts").apply { mkdirs() }
+                java.io.File(dir, "custom.cube").writeBytes(bytes)
+                handler.post {
+                    if (destroying) return@post
+                    lut = parsed
+                    prefs.lutFilePath = "luts/custom.cube"
+                    prefs.lutText = ""
+                    prefs.lutName = name
+                    lastSyncedLutKey = null
+                    AppLog.i("LUT", "LUT وارد شد: اندازه=${parsed.size}")
+                    val callback = onLutImported
+                    if (callback != null) {
+                        callback()
+                        toast("LUT «$name» در پیش‌نمایش آمد؛ برای نهایی‌شدن «اعمال» را بزن")
+                    } else {
+                        prefs.lutSource = LutPresets.SOURCE_CUSTOM
+                        prefs.lutEnabled = true
+                        syncLut()
+                        refreshEffects("وارد کردن LUT")
+                        toast("LUT «$name» اعمال شد (اندازه ${parsed.size})")
+                    }
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    if (!destroying) showCopyableError(this, "خطا در وارد کردن LUT",
+                        "پیام: ${e.message ?: "-"}\n\n" + AppLog.stackTrace(e))
+                }
             }
-        } catch (e: Exception) {
-            showCopyableError(this, "خطا در وارد کردن LUT",
-                "فایل: ${displayName(uri)}\nپیام: ${e.message ?: "-"}\n\n" + AppLog.stackTrace(e))
-        }
+        }.apply { isDaemon = true; this.name = "vivlume-lut-import" }.start()
     }
 
     private fun displayName(uri: Uri): String {

@@ -311,7 +311,7 @@ object MusicPlayer {
             AppLog.w("Music", "درخواست پخش با صف خالی")
             return
         }
-        AppLog.i("Music", "درخواست پخش: «${songs[index.coerceIn(0, songs.lastIndex)].title}»" +
+        AppLog.i("Music", "درخواست پخش" +
             " (صف ${songs.size} آهنگ، وصل=${controller != null})")
         register(songs)
         connect(ctx) {

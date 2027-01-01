@@ -274,7 +274,7 @@ class MainActivity : Activity() {
             onSort = { sortSheet() },
             onFolder = { folder ->
                 openFolder = folder
-                AppLog.i("UI", "پوشه باز شد: «$folder»")
+                AppLog.i("UI", "پوشه باز شد")
                 renderGrid()
             },
             onBackFolder = {
@@ -340,7 +340,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        DownloadManager.removeListener(downloadListener)
         MusicPlayer.removeListener(musicListener)
+        io.shutdownNow()
         super.onDestroy()
     }
 
@@ -1183,7 +1185,7 @@ class MainActivity : Activity() {
             is StreamUrl.Result.Ok -> {
                 prefs.addStreamHistory(result.url, result.title)
                 renderStreamHistory()
-                AppLog.i("Stream", "پخش استریم: نوع=${StreamUrl.kindNameFa(result.kind)} عنوان=«${result.title}»")
+                AppLog.i("Stream", "پخش استریم: نوع=${StreamUrl.kindNameFa(result.kind)}")
                 play(Uri.parse(result.url), result.title)
             }
         }
@@ -1864,6 +1866,8 @@ class MainActivity : Activity() {
         startActivity(Intent(this, PlayerActivity::class.java).apply {
             putExtra(PlayerActivity.EXTRA_URI, uri.toString())
             putExtra(PlayerActivity.EXTRA_TITLE, title)
+            putExtra(InternalPlayerLaunch.EXTRA_TOKEN,
+                InternalPlayerLaunch.register(uri.toString()))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
     }

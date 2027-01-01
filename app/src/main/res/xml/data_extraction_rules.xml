@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- نسخهٔ ۱٫۹٫۰: گاوصندوق رمزنگاری‌شده هرگز در بکاپ ابری/انتقال دستگاه نمی‌آید -->
+<!-- 0.0.30: دادهٔ حساس نه در بکاپ ابری می‌آید نه در انتقال دستگاه -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="vault/" />
+        <exclude domain="file" path="downloads/" />
+        <exclude domain="file" path="app-log.txt" />
+        <exclude domain="sharedpref" path="player_prefs.xml" />
+        <exclude domain="sharedpref" path="downloads.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="vault/" />
+        <exclude domain="file" path="downloads/" />
+        <exclude domain="file" path="app-log.txt" />
+        <exclude domain="sharedpref" path="player_prefs.xml" />
+        <exclude domain="sharedpref" path="downloads.xml" />
     </device-transfer>
 </data-extraction-rules>

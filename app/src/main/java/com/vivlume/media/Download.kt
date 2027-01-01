@@ -351,7 +351,7 @@ object DownloadManager {
         controls[id]?.paused?.set(true)
         item.state = DownloadState.PAUSED
         persist(ctx); notifyListeners(); DownloadService.refresh(ctx.applicationContext)
-        AppLog.i("Download", "دانلود مکث شد: ${item.fileName}")
+        AppLog.i("Download", "دانلود مکث شد")
     }
 
     fun cancel(ctx: Context, id: String) {
@@ -365,7 +365,7 @@ object DownloadManager {
             persist(ctx); notifyListeners()
         }
         persist(ctx); notifyListeners(); DownloadService.refresh(ctx.applicationContext)
-        AppLog.i("Download", "دانلود لغو شد: ${item.fileName}")
+        AppLog.i("Download", "دانلود لغو شد")
     }
 
     /** حذف از فهرست؛ [deleteFile] فایل نهایی را هم پاک می‌کند */
@@ -446,7 +446,7 @@ object DownloadManager {
         item.state = DownloadState.DONE
         item.downloadedBytes = if (item.totalBytes > 0) item.totalBytes else downloaded.get()
         dir.deleteRecursively()
-        AppLog.i("Download", "دانلود تمام شد: ${item.fileName} " +
+        AppLog.i("Download", "دانلود تمام شد " +
             "(${DownloadMath.formatBytes(item.downloadedBytes)})")
     }
 

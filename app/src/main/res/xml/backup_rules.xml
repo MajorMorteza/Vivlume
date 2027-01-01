@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- نسخهٔ ۱٫۹٫۰: گاوصندوق رمزنگاری‌شده از بکاپ قدیمی اندروید هم حذف است -->
+<!-- 0.0.30: گاوصندوق، تنظیمات حساس (هدر/تاریخچه)، دانلودها و لاگ بکاپ نمی‌شوند -->
 <full-backup-content>
     <exclude domain="file" path="vault/" />
+    <exclude domain="file" path="downloads/" />
+    <exclude domain="file" path="app-log.txt" />
+    <exclude domain="sharedpref" path="player_prefs.xml" />
+    <exclude domain="sharedpref" path="downloads.xml" />
 </full-backup-content>

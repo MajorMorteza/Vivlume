@@ -10,7 +10,17 @@ import kotlin.math.roundToInt
 object LutParser {
     class Lut(val size: Int, val cube: Array<Array<IntArray>>, val title: String)
 
+    /** سقف‌های ایمنی (0.0.30): فایل خراب/مخرب حافظه را نمی‌بلعد */
+    const val MAX_3D_SIZE = 64
+    const val MAX_1D_SIZE = 4096
+    const val MAX_TEXT_CHARS = 16 * 1024 * 1024
+    const val MAX_FILE_BYTES = 16 * 1024 * 1024
+    private const val MAX_DATA_ROWS = MAX_3D_SIZE * MAX_3D_SIZE * MAX_3D_SIZE
+
     fun parse(text: String): Lut {
+        require(text.length <= MAX_TEXT_CHARS) {
+            "فایل LUT بیش از حد بزرگ است (حداکثر ${MAX_FILE_BYTES / 1024 / 1024} مگابایت)"
+        }
         var size3d = 0
         var size1d = 0
         var title = ""
@@ -25,8 +35,18 @@ object LutParser {
             val parts = splitWhitespace(line)
             when (parts[0].uppercase()) {
                 "TITLE" -> title = line.substringAfter(' ').trim().trim('"')
-                "LUT_3D_SIZE" -> size3d = parts.getOrNull(1)?.toIntOrNull() ?: 0
-                "LUT_1D_SIZE" -> size1d = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                "LUT_3D_SIZE" -> {
+                    size3d = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    require(size3d in 2..MAX_3D_SIZE) {
+                        "اندازهٔ LUT سه‌بعدی پشتیبانی نمی‌شود: $size3d (حداکثر $MAX_3D_SIZE)"
+                    }
+                }
+                "LUT_1D_SIZE" -> {
+                    size1d = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    require(size1d in 2..MAX_1D_SIZE) {
+                        "اندازهٔ LUT یک‌بعدی پشتیبانی نمی‌شود: $size1d (حداکثر $MAX_1D_SIZE)"
+                    }
+                }
                 "DOMAIN_MIN" -> if (parts.size >= 4) domainMin = floatArrayOf(f(parts[1]), f(parts[2]), f(parts[3]))
                 "DOMAIN_MAX" -> if (parts.size >= 4) domainMax = floatArrayOf(f(parts[1]), f(parts[2]), f(parts[3]))
                 "LUT_3D_INPUT_RANGE", "LUT_1D_INPUT_RANGE" -> {
@@ -35,7 +55,10 @@ object LutParser {
                 else -> {
                     if (parts.size >= 3) {
                         val r = parts[0].toFloatOrNull(); val g = parts[1].toFloatOrNull(); val b = parts[2].toFloatOrNull()
-                        if (r != null && g != null && b != null) data.add(floatArrayOf(r, g, b))
+                        if (r != null && g != null && b != null) {
+                            require(data.size < MAX_DATA_ROWS) { "ردیف‌های LUT بیش از حد مجاز است" }
+                            data.add(floatArrayOf(r, g, b))
+                        }
                     }
                 }
             }

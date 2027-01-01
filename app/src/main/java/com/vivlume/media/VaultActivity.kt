@@ -582,6 +582,8 @@ class VaultActivity : Activity() {
         startActivity(Intent(this, PlayerActivity::class.java).apply {
             putExtra(PlayerActivity.EXTRA_URI, store.uriFor(item).toString())
             putExtra(PlayerActivity.EXTRA_TITLE, item.name)
+            putExtra(InternalPlayerLaunch.EXTRA_TOKEN,
+                InternalPlayerLaunch.register(store.uriFor(item).toString()))
         })
     }
 

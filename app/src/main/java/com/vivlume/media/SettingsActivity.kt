@@ -926,9 +926,16 @@ class SettingsActivity : Activity() {
                 textInputPage("آدرس پایهٔ سرویس",
                     "مثل https://api.example.com/v1",
                     prefs.aiBaseUrl, multiline = false) { text ->
-                    prefs.aiBaseUrl = text.trim()
-                    AppLog.i("AI", "آدرس پایهٔ سرویس سفارشی ذخیره شد")
-                    Toast.makeText(this, L10n.t("ذخیره شد"), Toast.LENGTH_SHORT).show()
+                    val value = text.trim()
+                    if (!AiBaseUrl.isAllowed(value)) {
+                        Toast.makeText(this, L10n.t(
+                            "آدرس پایهٔ سرویس باید https باشد تا کلید API متن‌باز نرود؛ http فقط برای localhost و شبکهٔ محلی مجاز است."),
+                            Toast.LENGTH_LONG).show()
+                    } else {
+                        prefs.aiBaseUrl = value
+                        AppLog.i("AI", "آدرس پایهٔ سرویس سفارشی ذخیره شد")
+                        Toast.makeText(this, L10n.t("ذخیره شد"), Toast.LENGTH_SHORT).show()
+                    }
                 }
             })
         }

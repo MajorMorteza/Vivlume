@@ -687,4 +687,5 @@
     <string name="str_1dda5e2f9123" formatted="false">"No more songs in the queue."</string>
     <string name="str_69510d19666" formatted="false">"Turning on Advanced mode shows the “Show technical info” option in the player\'s playback settings menu, with frame rate, bitrate, decoder and frame-interpolation stats over the video. Turning it off hides the option and the overlay immediately."</string>
     <string name="str_be9fd3bd1ba" formatted="false">"On"</string>
+    <string name="str_26fe08a26b8" formatted="false">"The service base address must use https so the API key is never sent in plain text; http is only allowed for localhost and local networks."</string>
 </resources>
