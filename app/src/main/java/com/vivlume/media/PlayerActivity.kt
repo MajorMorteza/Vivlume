@@ -46,6 +46,9 @@ class PlayerActivity : Activity() {
     private lateinit var bottomPlayIcon: ImageView
     private lateinit var unlockBtn: ImageView
     private lateinit var centerBufferRing: ProgressBar
+    private lateinit var bufferingOverlay: LinearLayout
+    private var bufferingSinceMs = 0L
+    private var bufferingShown = false
     private var subtitleFractionCurrent: Float = -1f
     private lateinit var tapLeft: LinearLayout
     private lateinit var tapRight: LinearLayout
@@ -141,9 +144,7 @@ class PlayerActivity : Activity() {
                 val playing = p.isPlaying
                 centerPlayIcon.setImageDrawable(icon(if (playing) R.drawable.ic_pause else R.drawable.ic_play, Color.WHITE))
                 bottomPlayIcon.setImageDrawable(icon(if (playing) R.drawable.ic_pause else R.drawable.ic_play, Color.WHITE))
-                val buffering = p.playbackState == Player.STATE_BUFFERING
-                if (::centerBufferRing.isInitialized)
-                    centerBufferRing.visibility = if (buffering) View.VISIBLE else View.GONE
+                updateBufferingIndicator(p)
                 if (abA >= 0 && abB > abA && p.currentPosition >= abB) p.seekTo(abA)
                 if (sleepAtMs > 0 && System.currentTimeMillis() >= sleepAtMs) {
                     sleepAtMs = 0; intendedPlaying = false; p.pause(); toast("تایمر خواب: پخش متوقف شد")
@@ -295,19 +296,34 @@ class PlayerActivity : Activity() {
             layoutParams = FrameLayout.LayoutParams(dp(42f), dp(42f), Gravity.CENTER)
         }
         centerPlayBtn.addView(centerPlayIcon)
-        // بافرینگ استریم داخل خود دکمهٔ پخش: حلقهٔ چرخان فقط دور دکمهٔ
-        // بزرگ مرکزی، بدون نشانگر جدا وسط صفحه (۱٫۱۶٫۳) و بدون حلقهٔ
-        // تکراری دور دکمهٔ پخش نوار پایین (۱٫۱۶٫۵، به درخواست مرتضی)
-        centerBufferRing = ProgressBar(this).apply {
-            indeterminateTintList =
-                android.content.res.ColorStateList.valueOf(Palette.mustardBright)
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(dp(72f), dp(72f), Gravity.CENTER)
-        }
-        centerPlayBtn.addView(centerBufferRing)
         centerControls.addView(centerPlayBtn)
         centerControls.addView(centerSideBtn(R.drawable.ic_forward10) { seekBy(prefs.doubleTapSeekSec * 1000L) })
         frame.addView(centerControls, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+
+        // نشانگر بافرینگ مستقل از کنترل‌ها (0.0.34): قبلاً حلقه داخل دکمهٔ
+        // پخش مرکزی بود و با مخفی‌شدن خودکار کنترل‌ها هنگام توقف استریم
+        // دیده نمی‌شد (گزارش مرتضی). حالا لایهٔ جدا وسط صفحه است و فقط با
+        // بافرینگ پایدار و قصد پخش می‌آید تا روی فایل محلی برق نزند.
+        bufferingOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = L10n.dir
+            background = acrylicPlayerBg(this@PlayerActivity, 999f)
+            elevation = dp(12f).toFloat()
+            setPadding(dp(22f), dp(16f), dp(22f), dp(14f))
+            visibility = View.GONE
+            isClickable = false; isFocusable = false
+        }
+        centerBufferRing = ProgressBar(this).apply {
+            indeterminateTintList =
+                android.content.res.ColorStateList.valueOf(Palette.mustardBright)
+            layoutParams = LinearLayout.LayoutParams(dp(52f), dp(52f))
+        }
+        bufferingOverlay.addView(centerBufferRing)
+        bufferingOverlay.addView(label("در حال بافرینگ…", 14f, Color.WHITE, bold = true).apply {
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) }
+        })
+        frame.addView(bufferingOverlay, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
         // نوار کنترل Acrylic پایین کانسپت WinUI 3: نیمه‌شفاف، حاشیهٔ نازک، گوشهٔ ۸
         bottomScrim = LinearLayout(this).apply {
@@ -752,6 +768,7 @@ class PlayerActivity : Activity() {
                     "intendedPlaying=$intendedPlaying موقعیت=${TimeFmt.format(p.currentPosition.coerceAtLeast(0))}")
             }
             override fun onPlaybackStateChanged(state: Int) {
+                updateBufferingIndicator(p)
                 if (state == Player.STATE_READY) {
                     AppLog.i("Player", "پخش آماده شد؛ مدت=${TimeFmt.format(p.duration.coerceAtLeast(0))} " +
                         "playWhenReady=${p.playWhenReady} intendedPlaying=$intendedPlaying")
@@ -831,6 +848,11 @@ class PlayerActivity : Activity() {
         try {
             val interp = existing
             interp.setVideoSize(storedVideoW, storedVideoH)
+            // پلهٔ Census از حافظهٔ دستگاه برای همین رزولوشن شروع می‌شود
+            // تا رسیدن به پلهٔ مناسب ۱۵ ثانیه طول نکشد (0.0.34)
+            val censusBucket = CensusTierPolicy.bucket(storedVideoW, storedVideoH)
+            interp.rememberedTier = prefs.censusTier(censusBucket)
+            interp.onTierChanged = { tier -> prefs.setCensusTier(censusBucket, tier) }
             interp.reset()
             // تصویر یک دورهٔ فریم عقب‌تر نمایش داده می‌شود تا فریم بعدی همیشه
             // در دست باشد؛ صدا هم به همان اندازه عقب می‌رود (0.0.7)
@@ -1368,6 +1390,41 @@ class PlayerActivity : Activity() {
             }
             p.playWhenReady = true
             p.play()
+        }
+    }
+
+    /**
+     * نشانگر بافرینگ (0.0.34): از تیکر و تغییر حالت پخش صدا زده می‌شود.
+     * بافرینگ کوتاهِ seek/شروع فایل محلی نشانگر نمی‌آورد؛ توقف واقعی
+     * استریم بعد از آستانهٔ کوتاه واضح دیده می‌شود و با ادامهٔ پخش یا
+     * مکث کاربر محو می‌شود. مستقل از دیده‌شدن کنترل‌هاست.
+     */
+    private fun updateBufferingIndicator(p: ExoPlayer) {
+        if (!::bufferingOverlay.isInitialized) return
+        val buffering = p.playbackState == Player.STATE_BUFFERING
+        val now = System.currentTimeMillis()
+        if (buffering && intendedPlaying) {
+            if (bufferingSinceMs == 0L) bufferingSinceMs = now
+        } else bufferingSinceMs = 0L
+        val elapsed = if (bufferingSinceMs == 0L) 0L else now - bufferingSinceMs
+        val show = BufferingIndicator.shouldShow(buffering, intendedPlaying, elapsed)
+        if (show == bufferingShown) return
+        bufferingShown = show
+        bufferingOverlay.animate().cancel()
+        if (show) {
+            bufferingOverlay.visibility = View.VISIBLE
+            if (Motion.enabled(this)) {
+                bufferingOverlay.alpha = 0f
+                bufferingOverlay.animate().alpha(1f).setDuration(180).start()
+            } else bufferingOverlay.alpha = 1f
+            AppLog.i("Player", "بافرینگ پایدار؛ نشانگر چرخشی نمایش داده شد")
+        } else if (Motion.enabled(this)) {
+            bufferingOverlay.animate().alpha(0f).setDuration(180)
+                .withEndAction { if (!bufferingShown) bufferingOverlay.visibility = View.GONE }
+                .start()
+        } else {
+            bufferingOverlay.alpha = 1f
+            bufferingOverlay.visibility = View.GONE
         }
     }
 
@@ -2871,6 +2928,14 @@ object SubtitleLift {
 }
 
 /** منطق خالص ادامهٔ پخش (۱٫۹٫۲)؛ جدا و قابل تست واحد */
+/** منطق خالص نشانگر بافرینگ (0.0.34، قابل تست واحد) */
+object BufferingIndicator {
+    /** بافرینگ کوتاه‌تر از این (seek/شروع محلی) نشانگر نمی‌آورد */
+    const val SHOW_AFTER_MS = 450L
+    fun shouldShow(buffering: Boolean, intendedPlaying: Boolean, bufferingForMs: Long): Boolean =
+        buffering && intendedPlaying && bufferingForMs >= SHOW_AFTER_MS
+}
+
 object PlaybackResume {
     // حالت‌های Media3: IDLE=1, BUFFERING=2, READY=3, ENDED=4
     fun shouldResume(intendedPlaying: Boolean, playbackState: Int, destroying: Boolean): Boolean =

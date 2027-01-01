@@ -693,4 +693,5 @@
     <string name="str_8d4c0fcfa22" formatted="false">"Aspect ratio previews live too and is saved with the “Apply” button."</string>
     <string name="str_b24373fe8659" formatted="false">"Explanation"</string>
     <string name="str_064c02c3adb1" formatted="false">"Experimental; up to 1080p, non-HDR only"</string>
+    <string name="str_f1e3468ba72d" formatted="false">"Buffering…"</string>
 </resources>

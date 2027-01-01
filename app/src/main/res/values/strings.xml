@@ -693,4 +693,5 @@
     <string name="str_8d4c0fcfa22" formatted="false">"نسبت تصویر هم پیش‌نمایش زنده دارد و با دکمهٔ «اعمال» ذخیره می‌شود."</string>
     <string name="str_b24373fe8659" formatted="false">"توضیح"</string>
     <string name="str_064c02c3adb1" formatted="false">"آزمایشی؛ فقط تا 1080p و غیر HDR"</string>
+    <string name="str_f1e3468ba72d" formatted="false">"در حال بافرینگ…"</string>
 </resources>

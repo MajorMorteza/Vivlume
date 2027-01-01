@@ -182,7 +182,7 @@ class HomeAdapter(private val callbacks: HomeCallbacks) :
         fun bind(item: HomeItem.Recents) {
             val ctx = itemView.context
             val signature = item.items.indices.joinToString("|") {
-                "${item.items[it].uri}:${item.items[it].title}:${item.positions.getOrElse(it) { 0L }}"
+                "${item.items[it].uri}:${item.items[it].title}:${item.items[it].isStream}:${item.positions.getOrElse(it) { 0L }}"
             } + "#" + Palette.petrol + "#" + L10n.lang
             if (signature == lastSignature) return
             lastSignature = signature
@@ -219,6 +219,32 @@ class HomeAdapter(private val callbacks: HomeCallbacks) :
                     layoutParams = FrameLayout.LayoutParams(ctx.dp(24f), ctx.dp(24f), Gravity.CENTER)
                 })
                 thumbWrap.addView(playBadge)
+                // برچسب استریم روی تامنیل ادامهٔ تماشا (0.0.34، درخواست
+                // مرتضی): چیپ تیرهٔ شیشه‌ای گوشهٔ بالا-شروع تا با دکمهٔ
+                // پخش وسط و نوار پیشرفت زیر تامنیل تداخل نکند؛ متن سفید
+                // روی زمینهٔ تیره در هر ۷ پالت و روشن/تیره خواناست
+                if (recent.isStream) {
+                    val chip = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        layoutDirection = L10n.dir
+                        background = roundedBg(Color.parseColor("#D903161F"), 999f, ctx,
+                            Palette.glassBorder)
+                        setPadding(ctx.dp(8f), ctx.dp(4f), ctx.dp(10f), ctx.dp(4f))
+                        layoutParams = FrameLayout.LayoutParams(-2, -2,
+                            Gravity.TOP or Gravity.START).apply {
+                            setMargins(ctx.dp(8f), ctx.dp(8f), ctx.dp(8f), 0)
+                        }
+                        contentDescription = L10n.t("استریم")
+                    }
+                    chip.addView(ImageView(ctx).apply {
+                        setImageDrawable(ctx.icon(R.drawable.ic_stream, Palette.mustardBright))
+                        layoutParams = LinearLayout.LayoutParams(ctx.dp(15f), ctx.dp(15f))
+                            .apply { marginEnd = ctx.dp(5f) }
+                    })
+                    chip.addView(ctx.label("استریم", 11.5f, Color.WHITE, bold = true))
+                    thumbWrap.addView(chip)
+                }
                 card.addView(thumbWrap)
                 val pos = item.positions.getOrElse(index) { 0L }
                 if (pos > 0) {

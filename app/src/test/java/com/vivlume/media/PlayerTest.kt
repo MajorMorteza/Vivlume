@@ -2291,4 +2291,63 @@ class PlayerTest {
         assertFalse(AiBaseUrl.isAllowed("ftp://api.example.com"))
         assertFalse(AiBaseUrl.isAllowed("not a url"))
     }
+
+    @Test fun bufferingIndicatorOnlyForSustainedStall() {
+        // توقف واقعی استریم با قصد پخش: بعد از آستانه دیده می‌شود
+        assertTrue(BufferingIndicator.shouldShow(true, true, 450))
+        assertTrue(BufferingIndicator.shouldShow(true, true, 5_000))
+        // بافرینگ کوتاه seek/شروع فایل محلی برق نمی‌زند
+        assertFalse(BufferingIndicator.shouldShow(true, true, 449))
+        assertFalse(BufferingIndicator.shouldShow(true, true, 0))
+        // مکث کاربر و پخش عادی نشانگر نمی‌آورد
+        assertFalse(BufferingIndicator.shouldShow(true, false, 5_000))
+        assertFalse(BufferingIndicator.shouldShow(false, true, 5_000))
+    }
+
+    @Test fun censusTierReachesLightTierFastAndRemembers() {
+        val budget = 29.0
+        // اضافه‌بار زیاد: از پلهٔ ۱ یکجا به سبک‌ترین پلهٔ ۳
+        assertEquals(3, CensusTierPolicy.decide(1, budget * 1.7, budget))
+        // اضافه‌بار معمولی: یک پله سبک‌تر؛ سقف ۳ رد نمی‌شود
+        assertEquals(2, CensusTierPolicy.decide(1, budget * 1.1, budget))
+        assertEquals(3, CensusTierPolicy.decide(3, budget * 2.0, budget))
+        // بار سبک: یک پله سنگین‌تر (کیفیت بیشتر)؛ کف ۰
+        assertEquals(2, CensusTierPolicy.decide(3, budget * 0.5, budget))
+        assertEquals(0, CensusTierPolicy.decide(0, budget * 0.5, budget))
+        // ناحیهٔ مرده و ورودی نامعتبر: بدون تغییر
+        assertEquals(1, CensusTierPolicy.decide(1, budget * 0.8, budget))
+        assertEquals(1, CensusTierPolicy.decide(1, Double.NaN, budget))
+        // شروع از حافظهٔ دستگاه؛ مقدار نامعتبر یعنی پیش‌فرض
+        assertEquals(3, CensusTierPolicy.startTier(3))
+        assertEquals(0, CensusTierPolicy.startTier(0))
+        assertEquals(CensusTierPolicy.DEFAULT_TIER, CensusTierPolicy.startTier(-1))
+        assertEquals(CensusTierPolicy.DEFAULT_TIER, CensusTierPolicy.startTier(9))
+        // اندازه‌گیری ابتدای پخش متراکم و بعد از جاافتادن عادی است
+        assertEquals(6, CensusTierPolicy.flowTimingEvery(0, 0))
+        assertEquals(48, CensusTierPolicy.flowTimingEvery(12, 0))
+        assertEquals(48, CensusTierPolicy.flowTimingEvery(2, 3))
+        assertEquals(12, CensusTierPolicy.drawTimingEvery(0, 0))
+        assertEquals(120, CensusTierPolicy.drawTimingEvery(12, 0))
+        // سطل رزولوشن داخلی برای حافظهٔ پله
+        assertEquals("sd", CensusTierPolicy.bucket(640, 360))
+        assertEquals("hd", CensusTierPolicy.bucket(1280, 720))
+        assertEquals("hd", CensusTierPolicy.bucket(1920, 1080))
+    }
+
+    @Test fun recentStreamBadgeFromRealSource() {
+        assertTrue(RecentSource.isStreamUri("https://example.com/movie.mp4"))
+        assertTrue(RecentSource.isStreamUri("http://192.168.1.5:8080/live.m3u8"))
+        assertTrue(RecentSource.isStreamUri("HTTPS://example.com/a.mpd"))
+        assertFalse(RecentSource.isStreamUri("content://media/external/video/42"))
+        assertFalse(RecentSource.isStreamUri("file:///storage/emulated/0/movie.mp4"))
+        assertFalse(RecentSource.isStreamUri("vault://item1"))
+        // نام فایل شبیه استریم گول نمی‌زند؛ فقط scheme واقعی
+        assertFalse(RecentSource.isStreamUri("content://media/https-stream-movie"))
+        // تاریخچهٔ قدیمی بدون فیلد stream از خود URI خوانده می‌شود
+        assertTrue(RecentSource.resolve(null, "https://example.com/x.mp4"))
+        assertFalse(RecentSource.resolve(null, "content://media/1"))
+        // مقدار ثبت‌شده بر حدس مقدم است
+        assertTrue(RecentSource.resolve(true, "content://media/1"))
+        assertFalse(RecentSource.resolve(false, "https://example.com/x.mp4"))
+    }
 }

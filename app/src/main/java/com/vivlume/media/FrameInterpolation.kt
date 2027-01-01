@@ -386,6 +386,53 @@ data class InterpStats(
 )
 
 /**
+ * سیاست پلهٔ Census (0.0.34، منطق خالص قابل تست): پلهٔ بالاتر یعنی
+ * Census سبک‌تر (۳ = سبک‌ترین). قبلاً اندازه‌گیری GPU هر ۴۸ فریم بود و
+ * سه نمونهٔ اول نادیده گرفته می‌شد، پس رسیدن از پلهٔ ۱ به ۳ روی گوشی
+ * مرتضی حدود ۱۵ ثانیه طول می‌کشید و تا آن وقت فریم‌ریت پایین بود.
+ * حالا ابتدای پخش اندازه‌گیری متراکم است، اضافه‌بار زیاد دو پله یکجا
+ * پایین می‌آورد و پلهٔ جاافتادهٔ دستگاه برای ویدیوی بعدی به یاد می‌ماند.
+ */
+object CensusTierPolicy {
+    const val MAX_TIER = 3
+    const val DEFAULT_TIER = 1
+    /** نمونه‌های گرم‌شدن که نادیده گرفته می‌شوند (کامپایل شیدر) */
+    const val WARMUP_SAMPLES = 1
+    /** تا این نمونه یا پایداری، اندازه‌گیری متراکم ابتدای پخش است */
+    const val FAST_SAMPLES = 12
+
+    fun clamp(tier: Int): Int = tier.coerceIn(0, MAX_TIER)
+
+    /** پلهٔ شروع: حافظهٔ دستگاه اگر معتبر است، وگرنه پیش‌فرض */
+    fun startTier(remembered: Int): Int =
+        if (remembered in 0..MAX_TIER) remembered else DEFAULT_TIER
+
+    fun decide(current: Int, totalMs: Double, budgetMs: Double): Int {
+        val cur = clamp(current)
+        if (!totalMs.isFinite() || !budgetMs.isFinite() || budgetMs <= 0.0) return cur
+        return when {
+            totalMs > budgetMs * 1.6 -> clamp(cur + 2)
+            totalMs > budgetMs -> clamp(cur + 1)
+            totalMs < budgetMs * 0.65 -> clamp(cur - 1)
+            else -> cur
+        }
+    }
+
+    /** فاصلهٔ اندازه‌گیری میدان حرکت: متراکم در ابتدا، عادی بعد از جاافتادن */
+    fun flowTimingEvery(samples: Int, stableSamples: Int): Int =
+        if (samples < FAST_SAMPLES && stableSamples < 3) 6 else 48
+
+    fun drawTimingEvery(samples: Int, stableSamples: Int): Int =
+        if (samples < FAST_SAMPLES && stableSamples < 3) 12 else 120
+
+    /** سطل رزولوشن داخلی برای حافظهٔ پله: SD یا HD (داخلی حداکثر 720p) */
+    fun bucket(width: Int, height: Int): String {
+        val (w, h) = FrameInterpolation.storageSize(width, height)
+        return if (w.toLong() * h.toLong() <= 640L * 360L) "sd" else "hd"
+    }
+}
+
+/**
  * رندرکنندهٔ فریم‌ساز روی نخ GL اختصاصی. ورودی: [inputSurface] (خروجی
  * ExoPlayer)؛ خروجی: SurfaceTexture همان TextureView پلیر از [setOutput].
  * هر خطای GL به [onError] (روی نخ اصلی) می‌رسد تا پلیر به مسیر عادی برگردد.
@@ -459,6 +506,10 @@ class FrameInterpolator(
     @Volatile private var nominalVsyncNs = (1_000_000_000.0 / initialRefreshHz.coerceIn(24f, 240f)).toLong()
     /** حالت دو برابر: ۲۴→۴۸، ۳۰→۶۰ */
     @Volatile var doubleRate = false
+    /** پلهٔ Census جاافتادهٔ همین دستگاه/رزولوشن از جلسهٔ قبل (0.0.34)؛ منفی یعنی نداریم */
+    @Volatile var rememberedTier = -1
+    /** هر تغییر پله برای ذخیره در تنظیمات خبر داده می‌شود */
+    @Volatile var onTierChanged: ((Int) -> Unit)? = null
 
     /** نرخ نمایشگر عوض شد (مثلاً با انتخاب حالت ۹۶/۱۲۰ هرتز) */
     fun setRefreshHz(hz: Float) {
@@ -563,10 +614,20 @@ class FrameInterpolator(
             storeW, storeH, storeCapped, doubleRate)
     }
 
-    /** پاک‌کردن صف فریم‌ها (پلیر تازه/seek) */
+    /** پاک‌کردن صف فریم‌ها و شروع ارزیابی پله از پلهٔ به‌یادمانده (0.0.34) */
     fun reset() {
         if (released) return
-        gl.post { clearFrames(); clock.reset() }
+        gl.post {
+            clearFrames(); clock.reset()
+            censusTier = CensusTierPolicy.startTier(rememberedTier)
+            adaptSamples = 0; adaptStable = 0
+            flowTimingCounter = 0; drawTimingCounter = 0
+            flowMs = -1.0; drawMs = -1.0
+            adaptStartNs = System.nanoTime()
+            AppLog.i("Interp", "سطح Census شروع: $censusTier " +
+                if (rememberedTier in 0..CensusTierPolicy.MAX_TIER) "(از حافظهٔ دستگاه)"
+                else "(پیش‌فرض؛ ارزیابی سریع ابتدای پخش)")
+        }
     }
 
     /**
@@ -1180,20 +1241,31 @@ class FrameInterpolator(
         private set
 
     private var adaptSamples = 0
+    private var adaptStable = 0
+    private var adaptStartNs = 0L
     private fun adaptTier() {
         if (!doubleRate || flowMs < 0 || drawMs < 0) return
-        // چند اندازه‌گیری اول (کامپایل شیدر، گرم‌شدن GPU) نادیده گرفته می‌شود
-        if (++adaptSamples <= 3) return
+        // فقط نمونهٔ اول (کامپایل شیدر، گرم‌شدن GPU) نادیده گرفته می‌شود؛
+        // قبلاً سه نمونه با فاصلهٔ ۴۸ فریم یعنی حدود ۱۵ ثانیه تا پلهٔ ۳
+        if (++adaptSamples <= CensusTierPolicy.WARMUP_SAMPLES) return
         // بقیهٔ کار GPU (کپی ورودی، هرم، خط لولهٔ Media3، ترکیب صفحه) هم سهم دارد
         val budget = clock.periodNs / 1e6 * 0.7
         val total = flowMs + drawMs
         val old = censusTier
-        if (total > budget && censusTier < 3) censusTier++
-        else if (total < budget * 0.65 && censusTier > 0) censusTier--
-        if (old != censusTier) AppLog.i("Interp", "سطح Census: $old → $censusTier " +
-            "(GPU ${"%.1f".format(total)}ms از بودجهٔ ${"%.1f".format(budget)}ms)")
+        censusTier = CensusTierPolicy.decide(old, total, budget)
+        if (old != censusTier) {
+            adaptStable = 0
+            val secs = if (adaptStartNs > 0)
+                (System.nanoTime() - adaptStartNs) / 1e9 else 0.0
+            AppLog.i("Interp", "سطح Census: $old → $censusTier " +
+                "در ${"%.1f".format(secs)} ثانیه از شروع (نمونهٔ $adaptSamples، " +
+                "GPU ${"%.1f".format(total)}ms از بودجهٔ ${"%.1f".format(budget)}ms)")
+            onTierChanged?.invoke(censusTier)
+        } else adaptStable++
     }
-    private fun gpuTimingDue(): Boolean = (flowTimingCounter++ % 48) == 0
+    private fun gpuTimingDue(): Boolean =
+        (flowTimingCounter++ %
+            CensusTierPolicy.flowTimingEvery(adaptSamples, adaptStable)) == 0
 
     private fun schedule() {
         if (callbackPosted || released || failed) return
@@ -1248,7 +1320,8 @@ class FrameInterpolator(
     private var drawTimingCounter = 0
     private fun drawOutput(a: Slot, b: Slot?, alpha: Float) {
         makeCurrent(window)
-        val timed = b != null && (drawTimingCounter++ % 120) == 0
+        val timed = b != null && (drawTimingCounter++ %
+            CensusTierPolicy.drawTimingEvery(adaptSamples, adaptStable)) == 0
         val t0 = if (timed) { GLES20.glFinish(); System.nanoTime() } else 0L
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         EGL14.eglQuerySurface(display, window, EGL14.EGL_WIDTH, surfSizeW, 0)

@@ -5,7 +5,18 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class RecentItem(val uri: String, val title: String, val lastPlayed: Long)
+data class RecentItem(val uri: String, val title: String, val lastPlayed: Long,
+                      val isStream: Boolean = false)
+
+/** تشخیص منبع آیتم تاریخچه (0.0.34، منطق خالص): از scheme واقعی URI، نه از نام */
+object RecentSource {
+    fun isStreamUri(uri: String): Boolean {
+        val scheme = uri.substringBefore(':', "").lowercase()
+        return scheme == "http" || scheme == "https"
+    }
+    /** مقدار ثبت‌شده اگر هست؛ برای تاریخچهٔ قدیمی از خود URI خوانده می‌شود */
+    fun resolve(stored: Boolean?, uri: String): Boolean = stored ?: isStreamUri(uri)
+}
 
 /** مهاجرت تنظیمات قدیمی (منطق خالص، قابل تست واحد) */
 object LegacyPrefsMigration {
@@ -53,6 +64,10 @@ class Prefs(ctx: Context) {
     var opticalFlowEnabled: Boolean get() = sp.getBoolean("optical_flow_on", false); set(v) = sp.edit().putBoolean("optical_flow_on", v).apply()
     /** فریم‌سازی دو برابر (0.0.10، آزمایشی): ۲۴→۴۸، ۳۰→۶۰ به‌جای نرخ نمایشگر */
     var interpDoubleRate: Boolean get() = sp.getBoolean("interp_double_rate", false); set(v) = sp.edit().putBoolean("interp_double_rate", v).apply()
+    /** پلهٔ Census جاافتادهٔ دستگاه به تفکیک رزولوشن داخلی (0.0.34)؛ منفی یعنی هنوز نداریم */
+    fun censusTier(bucket: String): Int = sp.getInt("interp_census_tier_$bucket", -1)
+    fun setCensusTier(bucket: String, tier: Int) =
+        sp.edit().putInt("interp_census_tier_$bucket", tier).apply()
 
     // نسخهٔ ۱٫۲ — زیرنویس، صدا، سورت و تم
     /** تأخیر زیرنویس به میلی‌ثانیه؛ مثبت = دیرتر نمایش داده شود */
@@ -161,7 +176,7 @@ class Prefs(ctx: Context) {
         val out = mutableListOf<RecentItem>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            out.add(RecentItem(o.optString("uri"), o.optString("title"), o.optLong("ts")))
+            out.add(RecentItem(o.optString("uri"), o.optString("title"), o.optLong("ts"), isStream = true))
         }
         return out
     }
@@ -199,16 +214,21 @@ class Prefs(ctx: Context) {
         val out = mutableListOf<RecentItem>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            out.add(RecentItem(o.optString("uri"), o.optString("title"), o.optLong("ts")))
+            val uri = o.optString("uri")
+            out.add(RecentItem(uri, o.optString("title"), o.optLong("ts"),
+                isStream = RecentSource.resolve(
+                    if (o.has("stream")) o.optBoolean("stream") else null, uri)))
         }
         return out
     }
 
     fun addRecent(uri: String, title: String) {
         val list = recents().filter { it.uri != uri }.toMutableList()
-        list.add(0, RecentItem(uri, title, System.currentTimeMillis()))
+        list.add(0, RecentItem(uri, title, System.currentTimeMillis(),
+            isStream = RecentSource.isStreamUri(uri)))
         val arr = JSONArray()
-        list.take(30).forEach { arr.put(JSONObject().put("uri", it.uri).put("title", it.title).put("ts", it.lastPlayed)) }
+        list.take(30).forEach { arr.put(JSONObject().put("uri", it.uri).put("title", it.title)
+            .put("ts", it.lastPlayed).put("stream", it.isStream)) }
         sp.edit().putString("recents", arr.toString()).apply()
     }
 }

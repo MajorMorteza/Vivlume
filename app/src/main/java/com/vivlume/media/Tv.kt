@@ -309,8 +309,36 @@ class TvActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(blend(surface, 0xFF000000.toInt(), 0.35f))
             roundedClip(8f)
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
-        card.addView(thumb, LinearLayout.LayoutParams(
+        val thumbWrap = FrameLayout(this)
+        thumbWrap.addView(thumb)
+        // برچسب استریم روی تامنیل ادامهٔ تماشا (0.0.34) مثل صفحهٔ اصلی گوشی
+        if (RecentSource.isStreamUri(uri.toString())) {
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = L10n.dir
+                background = roundedBgExact(Color.parseColor("#D903161F"), 999f, this@TvActivity,
+                    withAlpha(0xFFFFFFFF.toInt(), 0x33))
+                setPadding(dp(10f), dp(5f), dp(12f), dp(5f))
+                layoutParams = FrameLayout.LayoutParams(-2, -2,
+                    Gravity.TOP or Gravity.START).apply {
+                    setMargins(dp(10f), dp(10f), dp(10f), 0)
+                }
+            }
+            chip.addView(ImageView(this).apply {
+                setImageDrawable(icon(R.drawable.ic_stream, accent))
+                layoutParams = LinearLayout.LayoutParams(dp(18f), dp(18f))
+                    .apply { marginEnd = dp(6f) }
+            })
+            chip.addView(TextView(this).apply {
+                text = L10n.t("استریم"); textSize = 14f
+                setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            })
+            thumbWrap.addView(chip)
+        }
+        card.addView(thumbWrap, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(widthDp * 9f / 16f)))
         Thumbs.load(this, uri, thumb, 640, 360)
         card.addView(TextView(this).apply {

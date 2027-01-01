@@ -210,6 +210,7 @@ object L10n {
         "تیزی و بزرگ‌نمایی (AMD)" to "Sharpening & upscaling (AMD)",
         "روش تیزی" to "Sharpening method",
         "توضیح" to "Explanation",
+        "در حال بافرینگ…" to "Buffering…",
         "آزمایشی؛ فقط تا 1080p و غیر HDR" to "Experimental; up to 1080p, non-HDR only",
         "فقط شارپنینگ؛ سبک‌ترین، برای ویدیوی هم‌اندازهٔ صفحه یا کنار نرم‌سازی حرکت" to "Sharpening only; the lightest, for video already at screen size or alongside motion smoothing",
         "AMD FSR 1 (بدون هوش مصنوعی)" to "AMD FSR 1 (no AI)",
