@@ -813,6 +813,58 @@ class PlayerTest {
         }
     }
 
+    // 0.0.31: تب‌های تنظیم تصویر؛ هر کنترل دقیقاً در یک تب و چیدمان افقی
+    @Test fun pictureTabsMappingAndLayout() {
+        assertEquals(listOf("رنگ و LUT", "تیزی و حرکت", "نسبت تصویر"), PictureTabs.TITLES)
+        val all = (0 until PictureTabs.TAB_COUNT).flatMap { PictureTabs.controlsIn(it) }
+        assertEquals(PictureTabs.Control.values().toSet(), all.toSet())
+        assertEquals(all.size, all.toSet().size)
+        assertEquals(PictureTabs.COLOR_LUT, PictureTabs.tabFor(PictureTabs.Control.LUT_IMPORT))
+        assertEquals(PictureTabs.SHARPEN_MOTION, PictureTabs.tabFor(PictureTabs.Control.MOTION_MODE))
+        assertEquals(PictureTabs.ASPECT, PictureTabs.tabFor(PictureTabs.Control.ASPECT_MODE))
+        assertEquals(0, PictureTabs.validTab(-3))
+        assertEquals(2, PictureTabs.validTab(9))
+        assertTrue(PictureTabs.isLandscape(800, 360))
+        assertFalse(PictureTabs.isLandscape(360, 800))
+        // افقی دوستونه تا اسکرول لازم نشود؛ عمودی تک‌ستونه
+        assertEquals(2, PictureTabs.columns(PictureTabs.COLOR_LUT, landscape = true))
+        assertEquals(2, PictureTabs.columns(PictureTabs.SHARPEN_MOTION, landscape = true))
+        assertEquals(1, PictureTabs.columns(PictureTabs.COLOR_LUT, landscape = false))
+        assertEquals(4, PictureTabs.aspectColumns(landscape = true))
+        assertEquals(3, PictureTabs.aspectColumns(landscape = false))
+        assertTrue(PictureTabs.contentMaxFraction(true) > PictureTabs.contentMaxFraction(false))
+        assertEquals(7, PictureTabs.ASPECT_MODE_COUNT)
+        assertEquals(6, PictureTabs.validAspectMode(99))
+        assertEquals(0, PictureTabs.validAspectMode(-1))
+        // لغزش تب در RTL و LTR قرینه است و تب یکسان لغزش ندارد
+        assertEquals(0f, PictureTabs.slideFromXDp(1, 1, rtl = true))
+        assertEquals(-PictureTabs.slideFromXDp(0, 1, rtl = false),
+            PictureTabs.slideFromXDp(0, 1, rtl = true))
+        // عنوان تب‌ها در حالت انگلیسی فارسی نمی‌ماند
+        val prev = L10n.lang
+        try {
+            L10n.lang = L10n.EN
+            assertEquals("Color & LUT", L10n.t("رنگ و LUT"))
+            assertEquals("Sharpness & motion", L10n.t("تیزی و حرکت"))
+            assertEquals("Aspect ratio", L10n.t("نسبت تصویر"))
+        } finally { L10n.lang = prev }
+    }
+
+    // 0.0.31: کنتراست تب‌های تنظیم تصویر در هر ۷ پالت، روشن و تیره
+    @Test fun pictureTabContrastAllPalettes() {
+        for (spec in Palettes.all) for (dark in listOf(true, false)) {
+            val c = PictureTabs.colors(spec, dark)
+            assertTrue("${spec.id} dark=$dark activeText ${Contrast.ratio(c.activeText, c.activeBg)}",
+                Contrast.ratio(c.activeText, c.activeBg) >= 4.5)
+            assertTrue("${spec.id} dark=$dark activeIcon ${Contrast.ratio(c.activeIcon, c.activeBg)}",
+                Contrast.ratio(c.activeIcon, c.activeBg) >= 3.0)
+            assertTrue("${spec.id} dark=$dark inactiveText ${Contrast.ratio(c.inactiveText, c.panelBg)}",
+                Contrast.ratio(c.inactiveText, c.panelBg) >= 4.5)
+            assertTrue("${spec.id} dark=$dark inactiveIcon ${Contrast.ratio(c.inactiveIcon, c.panelBg)}",
+                Contrast.ratio(c.inactiveIcon, c.panelBg) >= 3.0)
+        }
+    }
+
     // نسخهٔ ۱٫۸٫۹: کلید کش بندانگشتی و شناسهٔ پایدار آیتم‌های خانه
     @Test fun thumbCacheKeyAndHomeItemIds() {
         val uri = "content://media/external/video/media/42"

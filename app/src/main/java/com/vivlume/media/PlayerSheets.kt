@@ -30,21 +30,27 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
                         onBack: (() -> Unit)? = null,
                         onShow: (() -> Unit)? = null,
                         onDismiss: (() -> Unit)? = null,
-                        anchor: View? = null): Dialog {
+                        anchor: View? = null,
+                        headerExtra: View? = null,
+                        fixedFooter: View? = null,
+                        contentMaxFraction: Float = 0.72f,
+                        compact: Boolean = false,
+                        staggerContent: Boolean = true): Dialog {
     val dialog = Dialog(this, android.R.style.Theme_Material_Dialog_NoActionBar)
     val container = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         layoutDirection = L10n.dir
         background = glassPanelBg(this@playerBottomSheet, WinUi.SHEET_RADIUS)
-        setPadding(dp(20f), dp(10f), dp(20f), dp(26f))
+        if (compact) setPadding(dp(16f), dp(6f), dp(16f), dp(14f))
+        else setPadding(dp(20f), dp(10f), dp(20f), dp(26f))
         // محتوای شیت زیر دکمه‌های ناوبری سیستم نرود (۱٫۹٫۱)
-        applyNavBarBottomPadding(dp(26f))
+        applyNavBarBottomPadding(if (compact) dp(14f) else dp(26f))
     }
     val dragHandle = View(this).apply {
         background = roundedBg(withAlpha(Palette.text, 0x59), 999f, this@playerBottomSheet)
         layoutParams = LinearLayout.LayoutParams(dp(44f), dp(5f)).apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            bottomMargin = dp(10f)
+            bottomMargin = if (compact) dp(6f) else dp(10f)
         }
     }
     container.addView(dragHandle)
@@ -53,7 +59,7 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutDirection = L10n.dir
-        setPadding(0, 0, 0, dp(8f))
+        setPadding(0, 0, 0, if (compact) dp(4f) else dp(8f))
     }
     if (onBack != null) {
         header.addView(iconButton(R.drawable.ic_arrow_back, 40f, 23f, Palette.text,
@@ -63,17 +69,30 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
             layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f)).apply { marginEnd = dp(8f) }
         })
     }
-    header.addView(label(title, 18f, Palette.text, bold = true).apply {
-        layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    // افقی فشرده (0.0.31): نوار تب کنار عنوان می‌نشیند تا یک ردیف
+    // ارتفاع ذخیره شود و محتوا بدون اسکرول جا شود؛ عمودی زیر سربرگ است
+    val extraInHeader = compact && headerExtra != null
+    header.addView(label(title, if (compact) 16f else 18f, Palette.text, bold = true).apply {
+        layoutParams = if (extraInHeader) LinearLayout.LayoutParams(-2, -2)
+            else LinearLayout.LayoutParams(0, -2, 1f)
+        if (extraInHeader) { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
     })
+    if (extraInHeader) header.addView(headerExtra)
     header.addView(iconButton(R.drawable.ic_close, 40f, 21f, Palette.textDim,
         bg = ripple(this, glassBg(this, WinUi.CARD_RADIUS), WinUi.CARD_RADIUS)) {
         dialog.dismiss()
-    }.apply { layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f)) })
+    }.apply {
+        layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f)).apply {
+            if (extraInHeader) marginStart = dp(10f)
+        }
+    })
     container.addView(header)
-    // سقف ارتفاع شیت ۷۲٪ صفحه است تا مثل صف پخش تمام‌صفحه نشود و
-    // انیمیشن لغزش از پایین معنادار بماند (۱٫۱۰٫۷)
-    val maxSheetH = (resources.displayMetrics.heightPixels * 0.72f).toInt()
+    // نوار تب (0.0.31): بالای ناحیهٔ اسکرول ثابت می‌ماند
+    if (headerExtra != null && !extraInHeader) container.addView(headerExtra)
+    // سقف ارتفاع محتوای شیت پیش‌فرض ۷۲٪ صفحه است تا مثل صف پخش
+    // تمام‌صفحه نشود و انیمیشن لغزش از پایین معنادار بماند (۱٫۱۰٫۷)؛
+    // شیت تب‌دار سهم خودش را می‌دهد چون تب و دکمه‌های ثابت بیرون‌اند
+    val maxSheetH = (resources.displayMetrics.heightPixels * contentMaxFraction).toInt()
     val scroll = object : ScrollView(this) {
         override fun onMeasure(w: Int, h: Int) {
             super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxSheetH, MeasureSpec.AT_MOST))
@@ -87,6 +106,8 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
     }
     scroll.addView(content)
     container.addView(scroll, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
+    // دکمه‌های ثابت پایین شیت (0.0.31): با اسکرول و تعویض تب نمی‌روند
+    if (fixedFooter != null) container.addView(fixedFooter)
     dialog.setContentView(container)
     dialog.window?.apply {
         setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
@@ -113,8 +134,8 @@ fun Context.playerBottomSheet(title: String, content: LinearLayout,
     }
     if (onDismiss != null) dialog.setOnDismissListener { onDismiss() }
     dialog.show()
-    // ردیف‌های منو پلکانی می‌آیند (۱٫۱۰٫۱۰)
-    Motion.staggerIn(content)
+    // ردیف‌های منو پلکانی می‌آیند (۱٫۱۰٫۱۰)؛ شیت تب‌دار خودش انیمیشن دارد
+    if (staggerContent) Motion.staggerIn(content)
     // سوایپ به پایین از دستگیره/سربرگ شیت را می‌بندد (۱٫۱۰٫۱۰)؛
     // اسکرول محتوا دست نمی‌خورد چون کشیدن فقط از بالای شیت شروع می‌شود
     run {

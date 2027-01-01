@@ -1495,7 +1495,9 @@ class PlayerActivity : Activity() {
             }
         }
         row(R.drawable.ic_speed, "سرعت پخش", "${prefs.speed}×") { speedSheet(back) }
-        row(R.drawable.ic_aspect, "نسبت تصویر", aspectNames.getOrElse(prefs.resizeMode) { "" }) { aspectSheet(back) }
+        row(R.drawable.ic_aspect, "نسبت تصویر", aspectNames.getOrElse(prefs.resizeMode) { "" }) {
+            pictureSheet(back, initialTab = PictureTabs.ASPECT)
+        }
         row(R.drawable.ic_subtitles, "زیرنویس و شخصی‌سازی",
             TimeFmt.formatDelayMs(prefs.subtitleDelayMs)) { subtitleSheet(back) }
         row(R.drawable.ic_audio, "ترک صدا و تأخیر صدا",
@@ -1620,13 +1622,6 @@ class PlayerActivity : Activity() {
     private val aspectNames = listOf(
         "برازش", "پر کردن صفحه", "برش و زوم", "کشیده",
         "اجباری ۱۶:۹", "اجباری ۴:۳", "اندازهٔ اصلی")
-    private fun aspectSheet(back: (() -> Unit)? = null) {
-        playerChoiceSheet("نسبت تصویر", R.drawable.ic_aspect, aspectNames, prefs.resizeMode, back, { onSheetOpened("نسبت تصویر") }, { onSheetClosed("نسبت تصویر") }) { i ->
-            prefs.resizeMode = i; applyResizeMode(i, "انتخاب کاربر")
-            toast("نسبت تصویر: ${aspectNames[i]}")
-        }
-    }
-
     // آخرین وضعیت اعمال‌شدهٔ نسبت تصویر، برای ثبت لاگ فقط هنگام تغییر واقعی
     private var lastAspectLogKey: String? = null
     // اندازهٔ ویدیو از رویداد/ترک ذخیره می‌شود (۱٫۱۶٫۴): player.videoSize
@@ -1990,21 +1985,27 @@ class PlayerActivity : Activity() {
         val brightness: Float, val contrast: Float, val saturation: Float,
         val lutSource: String, val lutIntensity: Float,
         val casEnabled: Boolean = false, val casStrength: Float = 0.5f,
-        val opticalFlowEnabled: Boolean = false, val sharpenMode: Int = SharpenMode.CAS
+        val opticalFlowEnabled: Boolean = false, val sharpenMode: Int = SharpenMode.CAS,
+        val resizeMode: Int = 0
     )
 
     /**
-     * تنظیم تصویر و LUT با دکمهٔ «اعمال» (نسخهٔ ۱٫۴):
-     * اسلایدرها مقادیر در انتظار را با پیش‌نمایش زنده عوض می‌کنند؛
-     * دکمهٔ «اعمال» آن‌ها را ذخیره و نهایی می‌کند. بستن شیت بدون اعمال،
-     * پیش‌نمایش را به مقادیر ذخیره‌شده برمی‌گرداند. «بازنشانی» مقادیر
-     * در انتظار را صفر می‌کند و آن هم با «اعمال» نهایی می‌شود.
+     * تنظیم تصویر با سه تب (0.0.31، درخواست مرتضی): «رنگ و LUT»،
+     * «تیزی و حرکت» و «نسبت تصویر» به‌جای اسکرول طولانی. اسلایدرها و
+     * سوییچ‌ها مقادیر در انتظار را با پیش‌نمایش زنده عوض می‌کنند و
+     * تعویض تب پیش‌نمایش را قطع نمی‌کند؛ دکمهٔ ثابت «اعمال» ذخیره و
+     * نهایی می‌کند و بستن بدون اعمال همه را به مقادیر ذخیره‌شده
+     * برمی‌گرداند. «بازنشانی» هم با «اعمال» نهایی می‌شود و در همان تب
+     * می‌ماند. حالت افقی دوستونه و فشرده است تا تا حد ممکن اسکرول
+     * لازم نشود؛ اسکرول فقط با فونت خیلی بزرگ می‌آید (لبهٔ محو دارد).
      */
-    private fun pictureSheet(back: (() -> Unit)? = null, initial: PendingPicture? = null) {
+    private fun pictureSheet(back: (() -> Unit)? = null, initial: PendingPicture? = null,
+                             initialTab: Int = PictureTabs.COLOR_LUT) {
         val start = initial ?: PendingPicture(
             prefs.brightnessAdj, prefs.contrastAdj, prefs.saturationAdj,
             effectiveLutSource(), prefs.lutIntensity,
-            prefs.casEnabled, prefs.casStrength, prefs.opticalFlowEnabled, prefs.sharpenMode
+            prefs.casEnabled, prefs.casStrength, prefs.opticalFlowEnabled, prefs.sharpenMode,
+            prefs.resizeMode
         )
         pendingBrightness = start.brightness
         pendingContrast = start.contrast
@@ -2015,19 +2016,24 @@ class PlayerActivity : Activity() {
         pendingCasStrength = start.casStrength
         pendingSharpenMode = start.sharpenMode
         pendingOpticalFlowEnabled = start.opticalFlowEnabled
+        var pendingResizeMode = PictureTabs.validAspectMode(start.resizeMode)
+        var lastPreviewAspect = prefs.resizeMode
         var committed = false
+        var currentTab = PictureTabs.validTab(initialTab)
+        val dm = resources.displayMetrics
+        val landscape = PictureTabs.isLandscape(dm.widthPixels, dm.heightPixels)
+        val tabColors = PictureTabs.colors(Palettes.byId(prefs.paletteId), Palette.isDark)
 
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val statusLabel = label(
             if (initial != null) "بازنشانی در پیش‌نمایش است؛ برای نهایی‌شدن دکمهٔ «اعمال» را بزن."
             else "پیش‌نمایش زنده است؛ برای ذخیره و اعمال نهایی دکمهٔ «اعمال» را بزن. " +
                 "اگه بدون اعمال ببندی، تغییرات برمی‌گردد.",
             12.5f, if (initial != null) Palette.mustardBright else Palette.textDim
         ).apply {
-            setPadding(dp(10f), dp(2f), dp(10f), dp(6f))
-            setLineSpacing(0f, 1.35f)
+            setPadding(dp(4f), if (landscape) dp(2f) else dp(8f), dp(4f), if (landscape) dp(2f) else dp(6f))
+            setLineSpacing(0f, 1.3f)
+            if (landscape) { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
         }
-        content.addView(statusLabel)
         fun markDirty() {
             committed = false
             statusLabel.text = L10n.t("تغییرات ذخیره نشده‌اند؛ برای اعمال نهایی دکمهٔ «اعمال» را بزن.")
@@ -2044,15 +2050,24 @@ class PlayerActivity : Activity() {
             syncLut(pendingLutSource, pendingLutIntensity)
             refreshEffects("پیش‌نمایش تنظیم تصویر")
             updateInterpolationRouting("پیش‌نمایش تنظیم تصویر")
+            if (pendingResizeMode != lastPreviewAspect) {
+                lastPreviewAspect = pendingResizeMode
+                applyResizeMode(pendingResizeMode, "پیش‌نمایش تنظیم تصویر")
+            }
         }
         if (initial != null) preview()
 
-        fun sliderRow(iconRes: Int, title: String, value: Float, onChange: (Float) -> Unit) {
+        fun section(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+        }
+        fun sliderRow(parent: LinearLayout, iconRes: Int, title: String, value: Float,
+                      onChange: (Float) -> Unit) {
             val head = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutDirection = L10n.dir
-                setPadding(dp(10f), dp(10f), 0, 0)
+                setPadding(dp(10f), if (landscape) dp(4f) else dp(10f), 0, 0)
             }
             head.addView(ImageView(this).apply {
                 setImageDrawable(icon(iconRes, Palette.tealGlow))
@@ -2060,127 +2075,65 @@ class PlayerActivity : Activity() {
             })
             val lbl = label("$title: ${value.toInt()}", 15f, Palette.text, bold = true)
             head.addView(lbl)
-            content.addView(head)
-            content.addView(playerStyledSeekBar(200, (value + 100).toInt()) { p, _ ->
+            parent.addView(head)
+            parent.addView(playerStyledSeekBar(200, (value + 100).toInt()) { p, _ ->
                 val v = (p - 100).toFloat(); lbl.text = L10n.t("$title: ${v.toInt()}"); onChange(v)
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(-1, dp(if (landscape) 34f else 46f))
             })
         }
-        sliderRow(R.drawable.ic_brightness, "روشنایی تصویر", pendingBrightness) {
+        fun switchHead(parent: LinearLayout, iconRes: Int, title: String, checked: Boolean,
+                       onChange: (Boolean) -> Unit): Switch {
+            val head = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = L10n.dir
+                setPadding(dp(10f), if (landscape) dp(2f) else dp(14f), dp(10f), 0)
+            }
+            head.addView(ImageView(this).apply {
+                setImageDrawable(icon(iconRes, Palette.tealGlow))
+                layoutParams = LinearLayout.LayoutParams(dp(23f), dp(23f)).apply { marginEnd = dp(12f) }
+            })
+            head.addView(label(title, 15f, Palette.text, bold = true).apply {
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            })
+            val sw = Switch(this).apply {
+                isChecked = checked
+                setOnCheckedChangeListener { _, c -> onChange(c) }
+            }
+            head.addView(sw)
+            parent.addView(head)
+            return sw
+        }
+
+        // ---------- تب ۱: رنگ و LUT ----------
+        val colorSection = section()
+        sliderRow(colorSection, R.drawable.ic_brightness, "روشنایی تصویر", pendingBrightness) {
             pendingBrightness = it; preview(); markDirty()
         }
-        sliderRow(R.drawable.ic_palette, "کنتراست", pendingContrast) {
+        sliderRow(colorSection, R.drawable.ic_palette, "کنتراست", pendingContrast) {
             pendingContrast = it; preview(); markDirty()
         }
-        sliderRow(R.drawable.ic_palette, "اشباع رنگ", pendingSaturation) {
+        sliderRow(colorSection, R.drawable.ic_palette, "اشباع رنگ", pendingSaturation) {
             pendingSaturation = it; preview(); markDirty()
         }
 
-        // شارپنینگ AMD CAS (۱٫۹٫۰): سوییچ + اسلایدر قدرت، با همان
-        // پیش‌نمایش زنده و «اعمال»؛ خاموش که باشد هیچ هزینه‌ای ندارد
-        val casHead = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = L10n.dir
-            setPadding(dp(10f), dp(18f), dp(10f), 0)
-        }
-        casHead.addView(ImageView(this).apply {
-            setImageDrawable(icon(R.drawable.ic_tune, Palette.tealGlow))
-            layoutParams = LinearLayout.LayoutParams(dp(23f), dp(23f)).apply { marginEnd = dp(12f) }
-        })
-        casHead.addView(label("تیزی و بزرگ‌نمایی (AMD)", 15f, Palette.text, bold = true).apply {
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        })
-        val casSwitch = Switch(this).apply {
-            isChecked = pendingCasEnabled
-            setOnCheckedChangeListener { _, checked ->
-                pendingCasEnabled = checked
-                sharpenPickerRef?.let { InterpModeUi.setEnabled(it, checked) }
-                preview(); markDirty()
-                AppLog.i("Effects", "CAS در پیش‌نمایش: ${if (checked) "روشن" else "خاموش"} " +
-                    "قدرت=${(pendingCasStrength * 100).toInt()}٪")
-            }
-        }
-        casHead.addView(casSwitch)
-        content.addView(casHead)
-        // 0.0.18: روش تیزی با کارت‌های توضیح‌دار، مثل حالت فریم‌سازی
-        val sharpenPicker = OptionCards.picker(this, SharpenUi.HEADER, SharpenUi.options(),
-            pendingSharpenMode.coerceIn(0, 1)) { idx ->
-            pendingSharpenMode = idx
-            if (pendingCasEnabled) preview()
-            markDirty()
-            AppLog.i("Effects", "روش تیزی در پیش‌نمایش: ${SharpenUi.nameFa(idx)}")
-        }.apply { setPadding(dp(45f), dp(10f), dp(10f), 0) }
-        InterpModeUi.setEnabled(sharpenPicker, pendingCasEnabled)
-        sharpenPickerRef = sharpenPicker
-        content.addView(sharpenPicker)
-        val casLbl = label("قدرت شارپنینگ: ${(pendingCasStrength * 100).toInt()}٪",
-            14f, Palette.text).apply { setPadding(dp(10f), dp(8f), 0, 0) }
-        content.addView(casLbl)
-        content.addView(playerStyledSeekBar(100, (pendingCasStrength * 100).toInt()) { p, _ ->
-            pendingCasStrength = p / 100f
-            casLbl.text = L10n.t("قدرت شارپنینگ: $p٪")
-            if (pendingCasEnabled) preview()
-            markDirty()
-        })
-
-        // نرم‌سازی حرکت Optical Flow (۷ دی ۱۴۰۵): سوییچ با همان
-        // پیش‌نمایش زنده و «اعمال»؛ پیش‌فرضش در تنظیمات پخش انتخاب می‌شود
-        val flowHead = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = L10n.dir
-            setPadding(dp(10f), dp(18f), dp(10f), 0)
-        }
-        flowHead.addView(ImageView(this).apply {
-            setImageDrawable(icon(R.drawable.ic_speed, Palette.tealGlow))
-            layoutParams = LinearLayout.LayoutParams(dp(23f), dp(23f)).apply { marginEnd = dp(12f) }
-        })
-        flowHead.addView(label("نرم‌سازی حرکت (Optical Flow)", 15f, Palette.text, bold = true).apply {
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        })
-        val flowSwitch = Switch(this).apply {
-            isChecked = pendingOpticalFlowEnabled
-            setOnCheckedChangeListener { _, checked ->
-                pendingOpticalFlowEnabled = checked
-                modePickerRef?.let { InterpModeUi.setEnabled(it, checked) }
-                preview(); markDirty()
-                AppLog.i("Effects", "نرم‌سازی حرکت در پیش‌نمایش: ${if (checked) "روشن" else "خاموش"}")
-            }
-        }
-        flowHead.addView(flowSwitch)
-        content.addView(flowHead)
-        // 0.0.17: حالت فریم‌سازی به‌صورت دو کارت روشن (پیش‌فرض ۶۰ فریم یا
-        // فریم دو برابر)؛ فوری اعمال و ذخیره می‌شود
-        val modePicker = InterpModeUi.picker(this, prefs.interpDoubleRate) { dbl ->
-            prefs.interpDoubleRate = dbl
-            interpolator?.doubleRate = dbl
-            if (interpRouted) applyInterpDisplayMode(dbl, interpolator)
-            AppLog.i("Interp", "حالت فریم‌سازی: ${if (dbl) "دو برابر" else "۶۰ فریم"}")
-        }.apply { setPadding(dp(45f), dp(10f), dp(10f), 0) }
-        InterpModeUi.setEnabled(modePicker, pendingOpticalFlowEnabled)
-        content.addView(modePicker)
-        modePickerRef = modePicker
-        content.addView(label(
-            "آزمایشی: با برآورد حرکت فریم میانی واقعی می‌سازد. فقط تا 1080p و غیر HDR و باتری بیشتری مصرف می‌کند.",
-            12.5f, Palette.textDim
-        ).apply { setPadding(dp(10f), dp(2f), dp(10f), 0); setLineSpacing(0f, 1.35f) })
-
-        // منوی کشویی پریست‌های LUT داخلی (نسخهٔ ۱٫۵): بدون LUT،
-        // پریست‌های ساخته‌شده داخل برنامه و فایل سفارشی کاربر
+        val lutSection = section()
         val lutHead = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = L10n.dir
-            setPadding(dp(10f), dp(18f), 0, dp(4f))
+            setPadding(dp(10f), if (landscape) dp(4f) else dp(18f), 0, dp(4f))
         }
         lutHead.addView(ImageView(this).apply {
             setImageDrawable(icon(R.drawable.ic_palette, Palette.tealGlow))
             layoutParams = LinearLayout.LayoutParams(dp(23f), dp(23f)).apply { marginEnd = dp(12f) }
         })
         lutHead.addView(label("پالت رنگی LUT", 15f, Palette.text, bold = true))
-        content.addView(lutHead)
+        lutSection.addView(lutHead)
         val lutDescLabel = label("", 12.5f, Palette.textDim).apply {
             setPadding(dp(10f), 0, dp(10f), dp(2f))
+            if (landscape) { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         }
         fun lutSources(): List<String> =
             listOf(LutPresets.SOURCE_NONE) +
@@ -2207,10 +2160,10 @@ class PlayerActivity : Activity() {
             layoutDirection = L10n.dir
             background = ripple(this@PlayerActivity,
                 glassBg(this@PlayerActivity, 14f), 14f)
-            setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+            setPadding(dp(12f), if (landscape) dp(4f) else dp(10f), dp(12f), if (landscape) dp(4f) else dp(10f))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6f) }
+            ).apply { topMargin = if (landscape) dp(2f) else dp(6f) }
         }
         fun bindLutSpinner() {
             val labels = lutLabels()
@@ -2248,29 +2201,34 @@ class PlayerActivity : Activity() {
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
-        content.addView(lutSpinner)
-        content.addView(lutDescLabel)
-        content.addView(label(
+        lutSection.addView(lutSpinner)
+        lutSection.addView(lutDescLabel)
+        // افقی: اعتبار پریست‌ها زیر اسلایدرهای رنگ می‌نشیند تا دو ستون
+        // هم‌ارتفاع شوند و شیت بدون اسکرول جا شود؛ عمودی همان جای قبلی است
+        (if (landscape) colorSection else lutSection).addView(label(
             "پریست‌های Clipabay با مجوز CC0 (مالکیت عمومی) از clipabay.com/free-luts آمده‌اند؛ " +
                 "بقیهٔ پریست‌ها ساختهٔ خود برنامه‌اند.",
             11.5f, Palette.textFaint
         ).apply {
             setPadding(dp(10f), dp(2f), dp(10f), 0)
-            setLineSpacing(0f, 1.35f)
+            setLineSpacing(0f, 1.3f)
+            if (landscape) { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
         })
         bindLutSpinner()
         val intLbl = label("شدت LUT: ${(pendingLutIntensity * 100).toInt()}٪", 14f, Palette.text).apply {
-            setPadding(dp(10f), dp(8f), 0, 0)
+            setPadding(dp(10f), if (landscape) dp(4f) else dp(8f), 0, 0)
         }
-        content.addView(intLbl)
-        content.addView(playerStyledSeekBar(100, (pendingLutIntensity * 100).toInt()) { p, stopped ->
+        lutSection.addView(intLbl)
+        lutSection.addView(playerStyledSeekBar(100, (pendingLutIntensity * 100).toInt()) { p, stopped ->
             pendingLutIntensity = p / 100f; intLbl.text = L10n.t("شدت LUT: $p٪"); markDirty()
             if (stopped) preview()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dp(if (landscape) 34f else 46f))
         })
         val pickBtn = pillButton("وارد کردن فایل LUT (.cube)", R.drawable.ic_folder) { pickLut() }
         pickBtn.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(18f) }
-        content.addView(pickBtn)
+            .apply { topMargin = if (landscape) dp(8f) else dp(18f) }
+        lutSection.addView(pickBtn)
         // بعد از واردکردن فایل، پیش‌نمایش با LUT جدید به‌روز می‌شود
         onLutImported = {
             pendingLutSource = LutPresets.SOURCE_CUSTOM
@@ -2278,6 +2236,234 @@ class PlayerActivity : Activity() {
             preview(); markDirty()
         }
 
+        // ---------- تب ۲: تیزی و حرکت ----------
+        val sharpenSection = section()
+        switchHead(sharpenSection, R.drawable.ic_tune, "تیزی و بزرگ‌نمایی (AMD)",
+            pendingCasEnabled) { checked ->
+            pendingCasEnabled = checked
+            sharpenPickerRef?.let { InterpModeUi.setEnabled(it, checked) }
+            preview(); markDirty()
+            AppLog.i("Effects", "CAS در پیش‌نمایش: ${if (checked) "روشن" else "خاموش"} " +
+                "قدرت=${(pendingCasStrength * 100).toInt()}٪")
+        }
+        // روش تیزی با کارت‌های توضیح‌دار، مثل حالت فریم‌سازی؛ افقی کنار هم
+        val sharpenPicker = OptionCards.picker(this, SharpenUi.HEADER, SharpenUi.options(),
+            pendingSharpenMode.coerceIn(0, 1), horizontal = landscape) { idx ->
+            pendingSharpenMode = idx
+            if (pendingCasEnabled) preview()
+            markDirty()
+            AppLog.i("Effects", "روش تیزی در پیش‌نمایش: ${SharpenUi.nameFa(idx)}")
+        }.apply { setPadding(dp(10f), dp(8f), dp(10f), 0) }
+        InterpModeUi.setEnabled(sharpenPicker, pendingCasEnabled)
+        sharpenPickerRef = sharpenPicker
+        sharpenSection.addView(sharpenPicker)
+        val casLbl = label("قدرت شارپنینگ: ${(pendingCasStrength * 100).toInt()}٪",
+            14f, Palette.text).apply {
+            setPadding(dp(10f), if (landscape) dp(4f) else dp(8f), 0, 0)
+        }
+        sharpenSection.addView(casLbl)
+        sharpenSection.addView(playerStyledSeekBar(100, (pendingCasStrength * 100).toInt()) { p, _ ->
+            pendingCasStrength = p / 100f
+            casLbl.text = L10n.t("قدرت شارپنینگ: $p٪")
+            if (pendingCasEnabled) preview()
+            markDirty()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dp(if (landscape) 34f else 46f))
+        })
+
+        val motionSection = section()
+        switchHead(motionSection, R.drawable.ic_speed, "نرم‌سازی حرکت (Optical Flow)",
+            pendingOpticalFlowEnabled) { checked ->
+            pendingOpticalFlowEnabled = checked
+            modePickerRef?.let { InterpModeUi.setEnabled(it, checked) }
+            preview(); markDirty()
+            AppLog.i("Effects", "نرم‌سازی حرکت در پیش‌نمایش: ${if (checked) "روشن" else "خاموش"}")
+        }
+        // حالت فریم‌سازی: دو کارت روشن (۶۰ فریم یا فریم دو برابر)؛
+        // فوری اعمال و ذخیره می‌شود، مثل قبل
+        val modePicker = InterpModeUi.picker(this, prefs.interpDoubleRate,
+            horizontal = landscape) { dbl ->
+            prefs.interpDoubleRate = dbl
+            interpolator?.doubleRate = dbl
+            if (interpRouted) applyInterpDisplayMode(dbl, interpolator)
+            AppLog.i("Interp", "حالت فریم‌سازی: ${if (dbl) "دو برابر" else "۶۰ فریم"}")
+        }.apply { setPadding(dp(10f), dp(8f), dp(10f), 0) }
+        InterpModeUi.setEnabled(modePicker, pendingOpticalFlowEnabled)
+        motionSection.addView(modePicker)
+        modePickerRef = modePicker
+        motionSection.addView(label(
+            "آزمایشی: با برآورد حرکت فریم میانی واقعی می‌سازد. فقط تا 1080p و غیر HDR و باتری بیشتری مصرف می‌کند.",
+            12.5f, Palette.textDim
+        ).apply {
+            setPadding(dp(10f), dp(2f), dp(10f), 0); setLineSpacing(0f, 1.3f)
+            if (landscape) { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }
+        })
+
+        // ---------- تب ۳: نسبت تصویر ----------
+        // همان هفت حالت واقعی AspectMath؛ اسلایدر بزرگ‌نمایی و برش
+        // لبهٔ سیاه جدا در کد نیست (برش و زوم خودش همان حالت است)
+        val aspectSection = section()
+        val aspectCards = mutableListOf<Triple<LinearLayout, ImageView, TextView>>()
+        fun paintAspect() {
+            aspectCards.forEachIndexed { i, (card, iconView, nameView) ->
+                val on = i == pendingResizeMode
+                card.background = if (on) ripple(this,
+                    roundedBg(tabColors.activeBg, WinUi.CARD_RADIUS, this), WinUi.CARD_RADIUS)
+                else ripple(this, glassBg(this, WinUi.CARD_RADIUS), WinUi.CARD_RADIUS)
+                iconView.setImageDrawable(icon(R.drawable.ic_aspect,
+                    if (on) tabColors.activeIcon else Palette.tealGlow))
+                nameView.setTextColor(if (on) tabColors.activeText else Palette.text)
+            }
+        }
+        val aspectCols = PictureTabs.aspectColumns(landscape)
+        var aspectRow: LinearLayout? = null
+        aspectNames.forEachIndexed { i, name ->
+            if (i % aspectCols == 0) {
+                aspectRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutDirection = L10n.dir
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                        topMargin = if (i == 0) dp(4f) else dp(8f)
+                    }
+                }
+                aspectSection.addView(aspectRow)
+            }
+            val iconView = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(22f), dp(22f))
+            }
+            val nameView = label(name, 13.5f, Palette.text, bold = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(5f), 0, 0)
+            }.singleLineAutoSize(13.5f)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                layoutDirection = L10n.dir
+                setPadding(dp(6f), dp(10f), dp(6f), dp(10f))
+                isClickable = true; isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    0, dp(if (landscape) 58f else 68f), 1f
+                ).apply { if (i % aspectCols > 0) marginStart = dp(8f) }
+                addView(iconView)
+                addView(nameView)
+                Motion.pressable(this, 0.96f)
+                setOnClickListener {
+                    if (pendingResizeMode != i) {
+                        pendingResizeMode = i
+                        paintAspect(); preview(); markDirty()
+                        AppLog.i("Aspect", "نسبت تصویر در پیش‌نمایش: ${aspectNames[i]}")
+                    }
+                }
+            }
+            aspectCards += Triple(card, iconView, nameView)
+            aspectRow?.addView(card)
+        }
+        // ردیف آخر با کارت خالی هم‌عرض می‌شود تا کارت‌ها کش نیایند
+        val remainder = aspectNames.size % aspectCols
+        if (remainder != 0) repeat(aspectCols - remainder) {
+            aspectRow?.addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(1f), 1f)
+                    .apply { marginStart = dp(8f) }
+            })
+        }
+        paintAspect()
+        aspectSection.addView(label(
+            "نسبت تصویر هم پیش‌نمایش زنده دارد و با دکمهٔ «اعمال» ذخیره می‌شود.",
+            12.5f, Palette.textDim
+        ).apply { setPadding(dp(10f), dp(10f), dp(10f), 0); setLineSpacing(0f, 1.3f) })
+
+        // ---------- چیدن صفحه‌های تب ----------
+        fun pageOf(first: LinearLayout, second: LinearLayout): LinearLayout {
+            val page = LinearLayout(this).apply {
+                orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                layoutDirection = L10n.dir
+            }
+            if (landscape) {
+                page.addView(first, LinearLayout.LayoutParams(0, -2, 1f))
+                page.addView(second, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginStart = dp(18f)
+                })
+            } else {
+                page.addView(first)
+                page.addView(second)
+            }
+            return page
+        }
+        val pages = listOf(
+            pageOf(colorSection, lutSection),
+            pageOf(sharpenSection, motionSection),
+            aspectSection
+        )
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        pages.forEachIndexed { i, page ->
+            page.visibility = if (i == currentTab) View.VISIBLE else View.GONE
+            content.addView(page)
+        }
+
+        // ---------- نوار تب ----------
+        val tabIcons = listOf(R.drawable.ic_palette, R.drawable.ic_tune, R.drawable.ic_aspect)
+        val tabViews = mutableListOf<Triple<LinearLayout, ImageView, TextView>>()
+        fun paintTabs() {
+            tabViews.forEachIndexed { i, (tab, iconView, nameView) ->
+                val on = i == currentTab
+                tab.background = if (on) ripple(this,
+                    roundedBg(tabColors.activeBg, 999f, this), 999f)
+                else ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)
+                iconView.setImageDrawable(icon(tabIcons[i],
+                    if (on) tabColors.activeIcon else tabColors.inactiveIcon))
+                nameView.setTextColor(if (on) tabColors.activeText else tabColors.inactiveText)
+            }
+        }
+        fun selectTab(tab: Int) {
+            val target = PictureTabs.validTab(tab)
+            if (target == currentTab) return
+            val from = currentTab
+            currentTab = target
+            pages.forEachIndexed { i, page ->
+                page.visibility = if (i == target) View.VISIBLE else View.GONE
+            }
+            // تعویض تب با سوییچ انیمیشن برنامه؛ خاموش یعنی آنی
+            Motion.fadeSlideIn(pages[target],
+                fromXDp = PictureTabs.slideFromXDp(from, target, rtl = !L10n.isEn),
+                fromYDp = 0f, dur = 220)
+            paintTabs()
+            AppLog.i("Settings", "تب تنظیم تصویر: ${PictureTabs.TITLES[target]}")
+        }
+        val tabBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = L10n.dir
+            background = glassBg(this@PlayerActivity, 999f)
+            setPadding(dp(4f), dp(4f), dp(4f), dp(4f))
+            layoutParams = if (landscape) LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(14f)
+            } else LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10f) }
+        }
+        PictureTabs.TITLES.forEachIndexed { i, title ->
+            val iconView = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(19f), dp(19f)).apply {
+                    marginEnd = dp(6f)
+                }
+            }
+            val nameView = label(title, 13.5f, Palette.text, bold = true)
+                .singleLineAutoSize(13.5f)
+            val tab = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutDirection = L10n.dir
+                setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
+                isClickable = true; isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                addView(iconView)
+                addView(nameView)
+                Motion.pressable(this, 0.97f)
+                setOnClickListener { selectTab(i) }
+            }
+            tabViews += Triple(tab, iconView, nameView)
+            tabBar.addView(tab)
+        }
+        paintTabs()
+
+        // ---------- دکمه‌های ثابت پایین ----------
         lateinit var dialog: Dialog
         val applyBtn = pillButton("اعمال تغییرات تصویر", R.drawable.ic_check) {
             prefs.brightnessAdj = pendingBrightness
@@ -2290,6 +2476,7 @@ class PlayerActivity : Activity() {
             prefs.casStrength = pendingCasStrength
             prefs.sharpenMode = pendingSharpenMode
             prefs.opticalFlowEnabled = pendingOpticalFlowEnabled
+            prefs.resizeMode = pendingResizeMode
             committed = true
             preview()
             AppLog.i("Settings",
@@ -2297,14 +2484,12 @@ class PlayerActivity : Activity() {
                     "اشباع=$pendingSaturation LUT=${LutPresets.displayNameFa(pendingLutSource, prefs.lutName)} " +
                     "شدت=$pendingLutIntensity CAS=${if (pendingCasEnabled) "روشن" else "خاموش"} " +
                     "قدرتCAS=${(pendingCasStrength * 100).toInt()}٪ روش‌تیزی=${SharpenUi.nameFa(pendingSharpenMode)} " +
-                    "نرم‌سازی‌حرکت=${if (pendingOpticalFlowEnabled) "روشن" else "خاموش"}")
+                    "نرم‌سازی‌حرکت=${if (pendingOpticalFlowEnabled) "روشن" else "خاموش"} " +
+                    "نسبت‌تصویر=${aspectNames.getOrElse(pendingResizeMode) { pendingResizeMode.toString() }}")
             statusLabel.text = L10n.t("اعمال و ذخیره شد ✓")
             statusLabel.setTextColor(Palette.tealGlow)
             toast("تنظیمات تصویر اعمال شد")
         }
-        applyBtn.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(20f) }
-        content.addView(applyBtn)
         var reopeningForReset = false
         val resetBtn = pillButton("بازنشانی تنظیمات تصویر", R.drawable.ic_repeat, filled = false) {
             reopeningForReset = true
@@ -2312,12 +2497,43 @@ class PlayerActivity : Activity() {
             AppLog.i("Settings", "بازنشانی تنظیم تصویر در پیش‌نمایش (با «اعمال» نهایی می‌شود)")
             toast("بازنشانی شد؛ برای نهایی‌شدن «اعمال» را بزن")
             pictureSheet(back, PendingPicture(0f, 0f, 0f, LutPresets.SOURCE_NONE,
-                pendingLutIntensity, false, pendingCasStrength, false, pendingSharpenMode))
+                pendingLutIntensity, false, pendingCasStrength, false, pendingSharpenMode,
+                resizeMode = 0), initialTab = currentTab)
         }
-        resetBtn.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            .apply { topMargin = dp(10f) }
-        content.addView(resetBtn)
-        dialog = playerBottomSheet("تنظیم تصویر و LUT", content, back, { onSheetOpened("تنظیم تصویر و LUT") }, null)
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = L10n.dir
+            if (landscape) {
+                // افقی: وضعیت و دکمه‌ها یک ردیف تا ارتفاع ذخیره شود
+                addView(LinearLayout(this@PlayerActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutDirection = L10n.dir
+                    addView(statusLabel, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        marginEnd = dp(12f)
+                    })
+                    addView(applyBtn, LinearLayout.LayoutParams(dp(190f), -2))
+                    addView(resetBtn, LinearLayout.LayoutParams(dp(170f), -2).apply {
+                        marginStart = dp(10f)
+                    })
+                })
+            } else {
+                addView(statusLabel)
+                addView(LinearLayout(this@PlayerActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutDirection = L10n.dir
+                    addView(applyBtn, LinearLayout.LayoutParams(0, -2, 1.35f))
+                    addView(resetBtn, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        marginStart = dp(10f)
+                    })
+                })
+            }
+        }
+        dialog = playerBottomSheet("تنظیم تصویر و LUT", content, back,
+            { onSheetOpened("تنظیم تصویر و LUT") }, null,
+            headerExtra = tabBar, fixedFooter = footer,
+            contentMaxFraction = PictureTabs.contentMaxFraction(landscape),
+            compact = landscape, staggerContent = false)
         dialog.setOnDismissListener {
             // این شنونده جای شنوندهٔ playerBottomSheet را می‌گیرد؛
             // ادامهٔ پخش بعد از بستن شیت اینجا هم صدا زده می‌شود (۱٫۹٫۲)
@@ -2328,6 +2544,8 @@ class PlayerActivity : Activity() {
                     // بستن بدون اعمال: برگشت به مقادیر ذخیره‌شده
                     syncEffectsFromPrefs()
                     refreshEffects("لغو پیش‌نمایش تنظیم تصویر")
+                    if (pendingResizeMode != prefs.resizeMode)
+                        applyResizeMode(prefs.resizeMode, "لغو پیش‌نمایش تنظیم تصویر")
                     AppLog.i("Settings", "پیش‌نمایش تنظیم تصویر بدون اعمال بسته شد؛ مقادیر ذخیره‌شده برگشت")
                 }
             }

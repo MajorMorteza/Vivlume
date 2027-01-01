@@ -688,4 +688,7 @@
     <string name="str_69510d19666" formatted="false">"با روشن‌کردن حالت پیشرفته، گزینهٔ «نمایش اطلاعات فنی» در منوی تنظیمات پخش پلیر ظاهر می‌شود و فریم‌ریت، بیت‌ریت، دیکدر و آمار فریم‌سازی روی ویدیو نمایش داده می‌شود. خاموش‌کردنش گزینه و پوشش را همان لحظه پنهان می‌کند."</string>
     <string name="str_be9fd3bd1ba" formatted="false">"روشن"</string>
     <string name="str_26fe08a26b8" formatted="false">"آدرس پایهٔ سرویس باید https باشد تا کلید API متن‌باز نرود؛ http فقط برای localhost و شبکهٔ محلی مجاز است."</string>
+    <string name="str_387b830730e" formatted="false">"رنگ و LUT"</string>
+    <string name="str_511ebe3f4e8" formatted="false">"تیزی و حرکت"</string>
+    <string name="str_8d4c0fcfa22" formatted="false">"نسبت تصویر هم پیش‌نمایش زنده دارد و با دکمهٔ «اعمال» ذخیره می‌شود."</string>
 </resources>

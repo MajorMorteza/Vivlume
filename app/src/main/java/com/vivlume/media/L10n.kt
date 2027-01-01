@@ -390,6 +390,10 @@ object L10n {
         "زیرنویس" to "Subtitles",
         "ترک صدا" to "Audio track",
         "تنظیم تصویر و LUT" to "Picture & LUT",
+        "رنگ و LUT" to "Color & LUT",
+        "تیزی و حرکت" to "Sharpness & motion",
+        "نسبت تصویر هم پیش‌نمایش زنده دارد و با دکمهٔ «اعمال» ذخیره می‌شود." to
+            "Aspect ratio previews live too and is saved with the “Apply” button.",
         "تایمر خواب" to "Sleep timer",
         "فعال" to "On",
         "خاموش" to "Off",
