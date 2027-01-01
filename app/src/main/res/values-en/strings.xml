@@ -694,4 +694,8 @@
     <string name="str_b24373fe8659" formatted="false">"Explanation"</string>
     <string name="str_064c02c3adb1" formatted="false">"Experimental; up to 1080p, non-HDR only"</string>
     <string name="str_f1e3468ba72d" formatted="false">"Buffering…"</string>
+    <string name="str_c65355c1bc" formatted="false">"Local library"</string>
+    <string name="str_7d8155b168" formatted="false">"Play song"</string>
+    <string name="str_d4bb740b24" formatted="false">"Previous song"</string>
+    <string name="str_cca4fc5a8c" formatted="false">"Next song"</string>
 </resources>

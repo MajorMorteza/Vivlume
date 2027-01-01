@@ -2350,4 +2350,36 @@ class PlayerTest {
         assertTrue(RecentSource.resolve(true, "content://media/1"))
         assertFalse(RecentSource.resolve(false, "https://example.com/x.mp4"))
     }
+
+    // ---------- 0.0.35: طرح spotlight پلیر آهنگ ----------
+
+    @Test fun spotlightPlayerContrastSpinAndQueue() {
+        // چرخش صفحه فقط هنگام پخش و با انیمیشن روشن؛ مکث/خاموش = ثابت
+        assertTrue(SpotlightPlayer.shouldSpin(playing = true, animationsEnabled = true))
+        assertFalse(SpotlightPlayer.shouldSpin(playing = false, animationsEnabled = true))
+        assertFalse(SpotlightPlayer.shouldSpin(playing = true, animationsEnabled = false))
+        assertTrue(SpotlightPlayer.MIN_TOUCH_DP >= 46f)
+        // اندازهٔ صفحه در افقی کوچک‌تر از عمودی است و در بازه می‌ماند
+        val portrait = SpotlightPlayer.discSizeDp(400f, 800f)
+        val landscape = SpotlightPlayer.discSizeDp(800f, 360f)
+        assertTrue(portrait in 168f..304f)
+        assertTrue(landscape < portrait)
+        // شماره‌های صف از ۱ و بدون ردیف ساختگی
+        assertEquals(listOf(1, 2, 3), SpotlightPlayer.queueNumbers(3))
+        assertTrue(SpotlightPlayer.queueNumbers(0).isEmpty())
+        // کنتراست در هر هفت پالت، روشن/تیره و با کاور روشن/تیره/بدون کاور
+        val dominants = listOf<Int?>(null, 0xFFFFFFFF.toInt(),
+            0xFF000000.toInt(), 0xFFE8B33D.toInt(), 0xFF7DEFFC.toInt())
+        for (spec in Palettes.all) for (dark in listOf(true, false))
+            for (dom in dominants) {
+                val c = SpotlightPlayer.colors(spec, dark, dom)
+                val where = "${spec.id} dark=$dark dom=$dom"
+                assertTrue("text $where", Contrast.ratio(c.text, c.bgBottom) >= 4.5)
+                assertTrue("dim $where", Contrast.ratio(c.dim, c.bgBottom) >= 4.5)
+                assertTrue("accent $where", Contrast.ratio(c.accent, c.bgBottom) >= 4.5)
+                assertTrue("onAccent $where", Contrast.ratio(c.onAccent, c.accent) >= 4.5)
+                assertTrue("capsule icon $where",
+                    Contrast.ratio(c.capsuleIcon, c.capsuleBg) >= 3.0)
+            }
+    }
 }

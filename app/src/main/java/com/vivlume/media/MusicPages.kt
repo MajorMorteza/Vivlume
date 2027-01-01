@@ -267,3 +267,81 @@ object CardGradients {
         return top to bottom
     }
 }
+
+/**
+ * طرح «spotlight» پلیر آهنگ (0.0.35، تأیید مرتضی): یک سوژهٔ غالب —
+ * صفحهٔ دایره‌ای کاور و عنوان بزرگ — و شیشه فقط لایهٔ کنترل شناور
+ * پایین است (apple-design: شیشه روی لایهٔ عملکردی، نه محتوا).
+ * رنگ از کاور و پالت انتخابی کاربر می‌آید، نه پالت ثابت تحمیلی؛
+ * کنتراست متن ≥4.5:1 و آیکن ≥3:1 در هر هفت پالت و روشن/تیره با
+ * تست واحد تضمین می‌شود (UI UX Pro Max).
+ */
+data class SpotlightColors(
+    val bgTop: Int, val bgBottom: Int,
+    val text: Int, val dim: Int,
+    val accent: Int, val onAccent: Int,
+    val capsuleBg: Int, val capsuleIcon: Int, val divider: Int
+)
+
+object SpotlightPlayer {
+    /** مدت یک دور کامل صفحهٔ کاور؛ آرام و معنادار، نه تزئینی تند */
+    const val DISC_TURN_MS = 14_000L
+    /** هدف لمسی حداقل کنترل‌های کپسول (apple-design) */
+    const val MIN_TOUCH_DP = 46f
+
+    /** صفحه فقط هنگام پخش و با انیمیشن روشن می‌چرخد؛ مکث = ایستادن */
+    fun shouldSpin(playing: Boolean, animationsEnabled: Boolean): Boolean =
+        playing && animationsEnabled
+
+    /** اندازهٔ صفحهٔ کاور بر اساس فضای واقعی؛ در افقی کوچک‌تر می‌شود */
+    fun discSizeDp(widthDp: Float, heightDp: Float): Float {
+        val byWidth = widthDp * 0.74f
+        val byHeight = heightDp * 0.42f
+        return minOf(byWidth, byHeight).coerceIn(168f, 304f)
+    }
+
+    /** شمارهٔ ردیف صف از ۱؛ ردیف جاری همان شاخص پلیر است */
+    fun queueNumbers(queueSize: Int): List<Int> =
+        if (queueSize <= 0) emptyList() else (1..queueSize).toList()
+
+    fun colors(spec: PaletteSpec, dark: Boolean, dominant: Int?): SpotlightColors {
+        val black = 0xFF000000.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        val cream = 0xFFF5F1E8.toInt()
+        return if (dark) {
+            val bgTop = blend(dominant ?: spec.surface, black, 0.58f)
+            val bgBottom = blend(spec.deep, black, 0.30f)
+            val text = Contrast.ensure(cream, bgBottom)
+            val dim = Contrast.ensure(blend(text, bgBottom, 0.38f), bgBottom)
+            val accent = Contrast.ensure(spec.accentBright, bgBottom)
+            val capsuleBg = blend(bgBottom, white, 0.13f)
+            SpotlightColors(
+                bgTop = bgTop, bgBottom = bgBottom, text = text, dim = dim,
+                accent = accent,
+                onAccent = Contrast.ensure(
+                    if (Contrast.ratio(black, accent) >= Contrast.ratio(white, accent))
+                        black else white, accent),
+                capsuleBg = capsuleBg,
+                capsuleIcon = Contrast.ensure(white, capsuleBg, 3.0),
+                divider = blend(bgBottom, white, 0.16f)
+            )
+        } else {
+            val bgTop = blend(dominant ?: spec.lightSurface, white, 0.74f)
+            val bgBottom = spec.lightBg
+            val text = Contrast.ensure(spec.lightInk, bgBottom)
+            val dim = Contrast.ensure(blend(text, bgBottom, 0.38f), bgBottom)
+            val accent = Contrast.ensure(spec.accent, bgBottom)
+            val capsuleBg = blend(white, spec.lightSurface, 0.45f)
+            SpotlightColors(
+                bgTop = bgTop, bgBottom = bgBottom, text = text, dim = dim,
+                accent = accent,
+                onAccent = Contrast.ensure(
+                    if (Contrast.ratio(black, accent) >= Contrast.ratio(white, accent))
+                        black else white, accent),
+                capsuleBg = capsuleBg,
+                capsuleIcon = Contrast.ensure(spec.lightInk, capsuleBg, 3.0),
+                divider = blend(bgBottom, spec.lightInk, 0.14f)
+            )
+        }
+    }
+}

@@ -694,4 +694,8 @@
     <string name="str_b24373fe8659" formatted="false">"توضیح"</string>
     <string name="str_064c02c3adb1" formatted="false">"آزمایشی؛ فقط تا 1080p و غیر HDR"</string>
     <string name="str_f1e3468ba72d" formatted="false">"در حال بافرینگ…"</string>
+    <string name="str_c65355c1bc" formatted="false">"کتابخانهٔ محلی"</string>
+    <string name="str_7d8155b168" formatted="false">"پخش آهنگ"</string>
+    <string name="str_d4bb740b24" formatted="false">"آهنگ قبلی"</string>
+    <string name="str_cca4fc5a8c" formatted="false">"آهنگ بعدی"</string>
 </resources>

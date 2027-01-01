@@ -99,6 +99,9 @@ class MusicActivity : Activity() {
     private var npSig = ""
     private var pendingPlayPop = false
     private var npCover: View? = null
+    private var npDiscView: View? = null
+    private var npDiscAnimator: android.animation.ObjectAnimator? = null
+    private var npDiscRotation = 0f
     private var npTitles: View? = null
     // گذار مشترک کاور لیست/کپسول -> پلیر و برعکس (۱٫۱۶٫۰)
     private var npSourceView: View? = null
@@ -155,6 +158,7 @@ class MusicActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        npDiscAnimator?.cancel(); npDiscAnimator = null
         MusicPlayer.removeListener(playerListener)
         saveLastState()
         io.shutdownNow()
@@ -2061,6 +2065,155 @@ class MusicActivity : Activity() {
             }.singleLineAutoSize(11.5f))
         }
 
+    // ---------- طرح spotlight پلیر آهنگ (0.0.35) ----------
+
+    private fun spotlightColors(song: Song): SpotlightColors {
+        val bmp = CoverCache.peek(song, dp(320f))
+        return SpotlightPlayer.colors(
+            Palettes.byId(prefs.paletteId), Palette.isDark,
+            if (bmp != null) dominantColor(bmp) else null)
+    }
+
+    private fun spotlightBg(c: SpotlightColors): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(c.bgTop, c.bgBottom))
+
+    /**
+     * کپسول شیشه‌ای شناور کنترل (apple-design: شیشه فقط لایهٔ کنترل):
+     * تصادفی/قبلی/پخش/بعدی/تکرار/علاقه‌مندی، هدف لمسی دست‌کم 46dp.
+     * [onStateChanged] بعد از تغییر حالت برای تازه‌سازی صفحهٔ میزبان است.
+     */
+    private fun glassControlCapsule(song: Song, c: SpotlightColors,
+                                    onStateChanged: () -> Unit): LinearLayout {
+        val player = MusicPlayer.player
+        val capsule = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            val alpha = maxOf(UiStyles.glassAlpha(), 0x8C)
+            background = roundedBgExact(withAlpha(c.capsuleBg, alpha), 999f,
+                this@MusicActivity, Palette.glassBorder)
+            setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
+            elevation = dp(10f).toFloat()
+        }
+        fun btn(iconRes: Int, desc: String, tint: Int, size: Float = 46f,
+                iconSize: Float = 23f, filled: Boolean = false,
+                onClick: (ImageView) -> Unit): ImageView {
+            lateinit var b: ImageView
+            b = iconButton(iconRes, size, iconSize, tint,
+                bg = rippleExact(this, roundedBgExact(
+                    if (filled) c.accent else Color.TRANSPARENT, 999f, this), 999f),
+                onClick = { onClick(b) }).apply {
+                contentDescription = L10n.t(desc)
+                layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+                    .apply { marginStart = dp(2f); marginEnd = dp(2f) }
+            }
+            capsule.addView(b)
+            return b
+        }
+        btn(R.drawable.ic_shuffle, "تصادفی",
+            if (player?.shuffleModeEnabled == true) c.accent else c.capsuleIcon) { b ->
+            val now = !(player?.shuffleModeEnabled ?: false)
+            player?.shuffleModeEnabled = now
+            prefs.musicShuffle = now
+            b.setImageDrawable(icon(R.drawable.ic_shuffle,
+                if (now) c.accent else c.capsuleIcon))
+            Motion.pop(b, 1.3f)
+            toast(if (now) "پخش تصادفی روشن شد" else "پخش تصادفی خاموش شد")
+            onStateChanged()
+        }
+        btn(R.drawable.ic_prev, "آهنگ قبلی", c.capsuleIcon, 50f, 30f) { b ->
+            Motion.pop(b, 1.18f); trackDirHint = -1
+            player?.seekToPreviousMediaItem()
+        }
+        btn(if (player?.isPlaying == true) R.drawable.ic_pause
+            else R.drawable.ic_play,
+            if (player?.isPlaying == true) "مکث" else "پخش آهنگ",
+            c.onAccent, 58f, 32f, filled = true) { b ->
+            Motion.pop(b, 1.12f)
+            MusicPlayer.togglePlayPause()
+        }
+        btn(R.drawable.ic_next, "آهنگ بعدی", c.capsuleIcon, 50f, 30f) { b ->
+            Motion.pop(b, 1.18f); trackDirHint = 1
+            player?.seekToNextMediaItem()
+        }
+        btn(R.drawable.ic_repeat, "تکرار",
+            if (player != null && player.repeatMode != Player.REPEAT_MODE_OFF)
+                c.accent else c.capsuleIcon) { b ->
+            val next = QueuePageLogic.nextRepeatMode(
+                player?.repeatMode ?: Player.REPEAT_MODE_OFF)
+            setRepeatMode(next)
+            b.setImageDrawable(icon(R.drawable.ic_repeat,
+                if (next != Player.REPEAT_MODE_OFF) c.accent else c.capsuleIcon))
+            Motion.pop(b, 1.3f)
+            toast(when (next) {
+                Player.REPEAT_MODE_ALL -> "تکرار همهٔ صف روشن شد"
+                Player.REPEAT_MODE_ONE -> "تکرار همین آهنگ روشن شد"
+                else -> "تکرار خاموش شد"
+            })
+            onStateChanged()
+        }
+        val fav = store.favorites.contains(song.id)
+        btn(R.drawable.ic_heart,
+            if (fav) "حذف از علاقه‌مندی‌ها" else "افزودن به علاقه‌مندی‌ها",
+            if (fav) Contrast.ensure(Color.parseColor("#FF6B81"), c.capsuleBg, 3.0)
+            else c.capsuleIcon) { b ->
+            store.toggleFavorite(song.id)
+            val nowFav = store.favorites.contains(song.id)
+            b.setImageDrawable(icon(R.drawable.ic_heart,
+                if (nowFav) Contrast.ensure(
+                    Color.parseColor("#FF6B81"), c.capsuleBg, 3.0)
+                else c.capsuleIcon))
+            b.contentDescription = L10n.t(
+                if (nowFav) "حذف از علاقه‌مندی‌ها" else "افزودن به علاقه‌مندی‌ها")
+            Motion.pop(b, 1.35f)
+            renderList()
+            onStateChanged()
+        }
+        return capsule
+    }
+
+    /** نوار پیشرفت باریک لهجه‌ای با زمان‌ها؛ همیشه LTR */
+    private fun spotlightSeek(c: SpotlightColors, accent: Int,
+                              onScrub: (Int) -> Unit,
+                              onStart: () -> Unit,
+                              onStop: (Int) -> Unit): SeekBar =
+        SeekBar(this).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            max = 1000
+            progressTintList =
+                android.content.res.ColorStateList.valueOf(accent)
+            progressBackgroundTintList =
+                android.content.res.ColorStateList.valueOf(c.divider)
+            thumb = winUiSliderThumb(this@MusicActivity, accent, 13f)
+            minimumHeight = dp(46f)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int,
+                                               fromUser: Boolean) {
+                    if (fromUser) onScrub(progress)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) = onStart()
+                override fun onStopTrackingTouch(sb: SeekBar?) =
+                    onStop(sb?.progress ?: 0)
+            })
+        }
+
+    private fun spotlightTimes(c: SpotlightColors, posText: String,
+                               durText: String): Pair<LinearLayout, Pair<TextView, TextView>> {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        val pos = label(posText, 12.5f, c.dim, translate = false)
+        val dur = label(durText, 12.5f, c.dim, translate = false)
+        row.addView(pos)
+        row.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        })
+        row.addView(dur)
+        return row to (pos to dur)
+    }
+
     private fun buildQueuePage() {
         val song = MusicPlayer.currentSong() ?: run { closeQueuePage(); return }
         val player = MusicPlayer.player ?: return
@@ -2068,291 +2221,174 @@ class MusicActivity : Activity() {
         val queue = MusicPlayer.queueSongs()
         val currentIndex = player.currentMediaItemIndex
         queuePage.removeAllViews()
-        // پس‌زمینه با رنگ غالب کاور آهنگ جاری، مثل صفحهٔ در حال پخش
-        val coverBmp = CoverCache.peek(song, dp(320f))
-        fun applyQueueBg(bmp: Bitmap?) {
-            val dom = dominantColor(bmp)
-            queuePage.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(blend(dom, Color.BLACK, 0.55f),
-                    blend(Palette.petrolDeep, Color.BLACK, 0.35f), Palette.ink))
-        }
-        applyQueueBg(coverBmp)
-        if (coverBmp == null) io.execute {
+        // پس‌زمینهٔ سادهٔ خوانا از رنگ کاور و پالت؛ شیشه فقط کپسول پایین
+        val c = spotlightColors(song)
+        queuePage.background = spotlightBg(c)
+        if (CoverCache.peek(song, dp(320f)) == null) io.execute {
             val bmp = CoverCache.get(this, song, dp(320f)) ?: return@execute
             runOnUiThread {
                 if (queuePageOpen && MusicPlayer.currentSong()?.id == song.id)
-                    applyQueueBg(bmp)
+                    queuePage.background = spotlightBg(spotlightColors(song))
             }
         }
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = L10n.dir
-            setPadding(dp(18f), dp(16f), dp(18f), dp(14f))
+            setPadding(dp(20f), dp(16f), dp(20f), dp(12f))
         }
-        col.applyNavBarBottomPadding(dp(14f))
         queuePage.addView(col, FrameLayout.LayoutParams(-1, -1))
 
-        // سربرگ آهنگ جاری
+        // سربرگ: بازگشت + عنوان + بی‌نهایت (تکرار یک آهنگ)
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = L10n.dir
         }
-        header.addView(glassCircleButton(R.drawable.ic_arrow_back, 44f, 23f) {
+        header.addView(iconButton(R.drawable.ic_arrow_back, 46f, 23f, c.text,
+            bg = rippleExact(this, roundedBgExact(
+                Color.TRANSPARENT, 999f, this), 999f)) {
             closeQueuePage()
         }.apply {
             contentDescription = L10n.t("بازگشت")
-            layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f))
-                .apply { marginEnd = dp(12f) }
+            layoutParams = LinearLayout.LayoutParams(dp(46f), dp(46f))
+                .apply { marginEnd = dp(10f) }
         })
         val headerTexts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        headerTexts.addView(label("صف پخش", 20f, Color.WHITE, bold = true)
+        headerTexts.addView(label("صف پخش", 20f, c.text, bold = true)
             .singleLineAutoSize(20f))
-        headerTexts.addView(label("${song.artist} • ${song.album}", 12.5f,
-            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
-            translate = false).singleLineAutoSize())
+        headerTexts.addView(label(
+            listOf(song.artist, song.album).filter { it.isNotBlank() }
+                .joinToString(" • "),
+            12.5f, c.dim, translate = false).singleLineAutoSize())
         header.addView(headerTexts)
-        val fav = store.favorites.contains(song.id)
-        lateinit var qFav: ImageView
-        qFav = glassCircleButton(R.drawable.ic_heart, 44f, 23f,
-            if (fav) Color.parseColor("#FF6B81") else Color.WHITE) {
-            store.toggleFavorite(song.id)
-            qFav.setImageDrawable(icon(R.drawable.ic_heart,
-                if (store.favorites.contains(song.id))
-                    Color.parseColor("#FF6B81") else Color.WHITE))
-            Motion.pop(qFav, 1.35f)
-            queuePageSig = queueSignature()
-        }.apply { layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f)) }
-        header.addView(qFav)
-        col.addView(header)
-
-        // کارت آهنگ جاری
-        val currentCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = L10n.dir
-            background = roundedBg(0x59000000, WinUi.SHEET_RADIUS,
-                this@MusicActivity, Palette.glassBorder)
-            setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
-            layoutParams = LinearLayout.LayoutParams(-1, -2)
-                .apply { topMargin = dp(16f) }
-        }
-        currentCard.addView(coverView(song, 56f))
-        val currentTexts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPaddingRelative(dp(13f), 0, dp(8f), 0)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        currentTexts.addView(label(song.title, 16f, Color.WHITE, bold = true,
-            translate = false).singleLineAutoSize(16f))
-        currentTexts.addView(label(song.artist, 13f,
-            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
-            translate = false).singleLineAutoSize())
-        currentTexts.addView(rowProgressBar())
-        currentCard.addView(currentTexts)
-        currentCard.addView(nowPlayingIndicator())
-        col.addView(currentCard)
-
-        // دکمه‌های شیشه‌ای شافل/تکرار/بی‌نهایت
-        val modes = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutDirection = L10n.dir
-            background = roundedBg(0x59000000, 999f, this@MusicActivity,
-                Palette.glassBorder)
-            setPadding(dp(6f), dp(6f), dp(6f), dp(6f))
-            layoutParams = LinearLayout.LayoutParams(-1, -2)
-                .apply { topMargin = dp(14f) }
-        }
-        modes.addView(queueModeCell(R.drawable.ic_shuffle, "تصادفی",
-            player.shuffleModeEnabled) {
-            val now = !player.shuffleModeEnabled
-            player.shuffleModeEnabled = now
-            prefs.musicShuffle = now
-            toast(if (now) "پخش تصادفی روشن شد" else "پخش تصادفی خاموش شد")
-            buildQueuePage()
-        })
-        modes.addView(queueModeCell(R.drawable.ic_repeat, "تکرار",
-            player.repeatMode != Player.REPEAT_MODE_OFF) {
-            val next = QueuePageLogic.nextRepeatMode(player.repeatMode)
-            setRepeatMode(next)
-            toast(when (next) {
-                Player.REPEAT_MODE_ALL -> "تکرار همهٔ صف روشن شد"
-                Player.REPEAT_MODE_ONE -> "تکرار همین آهنگ روشن شد"
-                else -> "تکرار خاموش شد"
-            })
-            buildQueuePage()
-        })
-        modes.addView(queueModeCell(R.drawable.ic_infinity, "بی‌نهایت",
-            player.repeatMode == Player.REPEAT_MODE_ONE) {
+        val infinityOn = player.repeatMode == Player.REPEAT_MODE_ONE
+        lateinit var infBtn: ImageView
+        infBtn = iconButton(R.drawable.ic_infinity, 46f, 24f,
+            if (infinityOn) c.accent else c.dim,
+            bg = rippleExact(this, roundedBgExact(
+                Color.TRANSPARENT, 999f, this), 999f)) {
             val next = QueuePageLogic.infinityTarget(player.repeatMode)
             setRepeatMode(next)
+            Motion.pop(infBtn, 1.3f)
             toast(if (next == Player.REPEAT_MODE_ONE)
                 "تکرار یک آهنگ (بی‌نهایت) روشن شد" else "تکرار خاموش شد")
             buildQueuePage()
-        })
-        col.addView(modes)
+        }.apply {
+            contentDescription = L10n.t("بی‌نهایت")
+            layoutParams = LinearLayout.LayoutParams(dp(46f), dp(46f))
+        }
+        header.addView(infBtn)
+        col.addView(header)
+        if (infinityOn) {
+            col.addView(label(
+                "تکرار یک آهنگ (بی‌نهایت) روشن است؛ همین آهنگ تکرار می‌شود.",
+                12.5f, c.accent).apply {
+                setPadding(dp(56f), dp(4f), 0, 0)
+            })
+        }
 
-        // ادامهٔ پخش
-        // با شافل، ترتیب واقعی ادامهٔ پخش از خط زمانی پلیر خوانده می‌شود
-        val upNext = if (player.shuffleModeEnabled && queue.size > 1) {
-            val order = mutableListOf<Int>()
-            var next = player.currentTimeline.getNextWindowIndex(
-                currentIndex, player.repeatMode, true)
-            while (next in queue.indices && next != currentIndex &&
-                next !in order && order.size < queue.size) {
-                order.add(next)
-                next = player.currentTimeline.getNextWindowIndex(
-                    next, player.repeatMode, true)
-            }
-            order.ifEmpty {
-                QueuePageLogic.upNextIndices(queue.size, currentIndex,
-                    player.repeatMode)
-            }
-        } else QueuePageLogic.upNextIndices(queue.size, currentIndex,
-            player.repeatMode)
-        val upHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = L10n.dir
-            setPadding(0, dp(18f), 0, dp(4f))
-        }
-        upHeader.addView(label("ادامهٔ پخش", 17f, Color.WHITE, bold = true)
-            .apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
-        upHeader.addView(label(songCountLabel(upNext.size), 12.5f,
-            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
-            translate = false))
-        col.addView(upHeader)
-        if (player.repeatMode == Player.REPEAT_MODE_ONE) {
-            col.addView(label("تکرار یک آهنگ (بی‌نهایت) روشن است؛ همین آهنگ تکرار می‌شود.",
-                12.5f, Contrast.ensure(Palette.mustardBright, Palette.ink))
-                .apply { setPadding(0, 0, 0, dp(6f)) })
-        }
+        // فهرست سادهٔ خطی کل صف: شماره، عنوان، خواننده، مدت؛
+        // آهنگ جاری لهجه‌ای و پررنگ، بقیه روی سطح ساده
         val scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+                .apply { topMargin = dp(10f) }
         }
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = L10n.dir
-            setPadding(0, dp(4f), 0, dp(10f))
+            setPadding(0, dp(2f), 0, dp(10f))
         }
         scroll.addView(list)
         col.addView(scroll)
-        if (upNext.isEmpty()) {
-            list.addView(label("آهنگ دیگری در صف نیست.", 14f,
-                Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink))
-                .apply {
-                    gravity = Gravity.CENTER
-                    setPadding(dp(16f), dp(34f), dp(16f), dp(16f))
-                })
+        if (queue.isEmpty()) {
+            list.addView(label("آهنگ دیگری در صف نیست.", 14f, c.dim).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(16f), dp(34f), dp(16f), dp(16f))
+            })
         }
-        for (index in upNext.take(100)) {
-            val next = queue[index]
-            list.addView(pageSongRow(next, queue, subtitle = next.artist,
-                showDuration = true,
-                onTap = {
+        val numbers = SpotlightPlayer.queueNumbers(queue.size)
+        queue.forEachIndexed { index, item ->
+            val isCurrent = index == currentIndex
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = L10n.dir
+                minimumHeight = dp(52f)
+                setPadding(dp(6f), dp(7f), dp(6f), dp(7f))
+                isClickable = true
+                isFocusable = true
+                background = rippleExact(this@MusicActivity, roundedBgExact(
+                    Color.TRANSPARENT, 12f, this@MusicActivity), 12f)
+                contentDescription = "${item.title} • ${item.artist}"
+                Motion.pressable(this, 0.98f)
+                setOnClickListener {
                     trackDirHint = if (index >= currentIndex) 1 else -1
                     MusicPlayer.player?.seekTo(index, 0)
                     MusicPlayer.player?.play()
-                }))
-        }
-        if (upNext.size > 100) {
-            list.addView(label(
-                if (L10n.isEn) "And ${upNext.size - 100} more songs in the queue"
-                else "و ${upNext.size - 100} آهنگ دیگر در صف",
-                12.5f, Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
-                translate = false).apply {
+                }
+            }
+            row.addView(label(rankLabel(numbers[index]), 13f,
+                if (isCurrent) c.accent else c.dim,
+                bold = isCurrent, translate = false).apply {
                 gravity = Gravity.CENTER
-                setPadding(0, dp(6f), 0, dp(6f))
+                layoutParams = LinearLayout.LayoutParams(dp(34f), -2)
+            })
+            val texts = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                setPaddingRelative(dp(8f), 0, dp(8f), 0)
+            }
+            texts.addView(label(item.title, 15f,
+                if (isCurrent) c.accent else c.text,
+                bold = isCurrent, translate = false).singleLineAutoSize(15f))
+            texts.addView(label(item.artist, 12.5f, c.dim,
+                translate = false).singleLineAutoSize())
+            row.addView(texts)
+            if (isCurrent) row.addView(nowPlayingIndicator(6f))
+            row.addView(label(TimeFmt.format(item.durationMs), 12.5f,
+                if (isCurrent) c.accent else c.dim,
+                bold = isCurrent, translate = false))
+            list.addView(row)
+            if (index < queue.lastIndex) list.addView(View(this).apply {
+                setBackgroundColor(c.divider)
+                layoutParams = LinearLayout.LayoutParams(-1, dp(1f))
+                    .apply { marginStart = dp(48f) }
             })
         }
 
-        // نوار جستجوی LTR با زمان‌ها و کنترل‌های بزرگ
-        qSeek = SeekBar(this).apply {
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            max = 1000
-            progressTintList =
-                android.content.res.ColorStateList.valueOf(Palette.mustardBright)
-            progressBackgroundTintList =
-                android.content.res.ColorStateList.valueOf(0x55FFFFFF)
-            thumb = winUiSliderThumb(this@MusicActivity, Palette.mustardBright, 14f)
-            layoutParams = LinearLayout.LayoutParams(-1, -2)
-                .apply { topMargin = dp(8f) }
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, progress: Int,
-                                               fromUser: Boolean) {
-                    if (fromUser) {
-                        val dur = player.duration.coerceAtLeast(0)
-                        qPos?.text = TimeFmt.format(dur * progress / 1000)
-                    }
-                }
-                override fun onStartTrackingTouch(sb: SeekBar?) { qSeeking = true }
-                override fun onStopTrackingTouch(sb: SeekBar?) {
-                    qSeeking = false
-                    val dur = player.duration
-                    if (dur > 0) player.seekTo(dur * (sb?.progress ?: 0) / 1000)
-                }
+        // نوار پیشرفت باریک + زمان‌ها، بعد کپسول شیشه‌ای شناور کنترل
+        qSeek = spotlightSeek(c, c.accent,
+            onScrub = { progress ->
+                val dur = player.duration.coerceAtLeast(0)
+                qPos?.text = TimeFmt.format(dur * progress / 1000)
+            },
+            onStart = { qSeeking = true },
+            onStop = { progress ->
+                qSeeking = false
+                val dur = player.duration
+                if (dur > 0) player.seekTo(dur * progress / 1000)
             })
-        }
         col.addView(qSeek)
-        val times = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-        }
-        qPos = label(TimeFmt.format(player.currentPosition), 12f,
-            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
-            translate = false)
-        qDur = label(TimeFmt.format(song.durationMs), 12f,
-            Contrast.ensure(Color.parseColor("#D8E4E8"), Palette.ink),
-            translate = false)
-        times.addView(qPos)
-        times.addView(View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-        })
-        times.addView(qDur)
+        val (times, labels) = spotlightTimes(c,
+            TimeFmt.format(player.currentPosition),
+            TimeFmt.format(song.durationMs))
+        qPos = labels.first; qDur = labels.second
         col.addView(times)
-
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(0, dp(8f), 0, dp(2f))
+        val capsule = glassControlCapsule(song, c) { queuePageSig = queueSignature() }
+        capsule.layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(10f)
         }
-        lateinit var qPrev: ImageView
-        qPrev = iconButton(R.drawable.ic_prev, 58f, 34f, Color.WHITE,
-            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
-            Motion.pop(qPrev, 1.18f); trackDirHint = -1
-            player.seekToPreviousMediaItem()
-        }.apply { layoutParams = LinearLayout.LayoutParams(dp(58f), dp(58f)) }
-        controls.addView(qPrev)
-        lateinit var qPlay: ImageView
-        qPlay = iconButton(
-            if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
-            74f, 38f, Palette.ink,
-            bg = ripple(this, roundedBg(Palette.mustardBright, 999f, this), 999f)) {
-            Motion.pop(qPlay, 1.12f)
-            MusicPlayer.togglePlayPause()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(74f), dp(74f))
-                .apply { marginStart = dp(16f); marginEnd = dp(16f) }
-        }
-        controls.addView(qPlay)
-        lateinit var qNext: ImageView
-        qNext = iconButton(R.drawable.ic_next, 58f, 34f, Color.WHITE,
-            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
-            Motion.pop(qNext, 1.18f); trackDirHint = 1
-            player.seekToNextMediaItem()
-        }.apply { layoutParams = LinearLayout.LayoutParams(dp(58f), dp(58f)) }
-        controls.addView(qNext)
-        col.addView(controls)
+        col.addView(capsule)
+        col.applyNavBarBottomPadding(dp(14f))
         refreshProgress()
     }
+
 
     // ---------- منوها و شیت‌ها ----------
 
@@ -2874,6 +2910,8 @@ class MusicActivity : Activity() {
     }
 
     private fun closeNowPlaying() {
+        npDiscView?.let { npDiscRotation = it.rotation }
+        npDiscAnimator?.cancel(); npDiscAnimator = null
         if (!nowPlayingOpen) return
         nowPlayingOpen = false
         lyricsMode = false
@@ -2950,287 +2988,286 @@ class MusicActivity : Activity() {
         val song = MusicPlayer.currentSong() ?: run { closeNowPlaying(); return }
         npSig = npSignature(song, MusicPlayer.player?.isPlaying == true)
         val player = MusicPlayer.player ?: return
+        // چرخش صفحهٔ کاور از بازسازی صفحه رد می‌شود تا نپرد
+        npDiscView?.let { npDiscRotation = it.rotation }
+        npDiscAnimator?.cancel(); npDiscAnimator = null
         nowPlaying.removeAllViews()
         // روی نخ رابط کاربری فقط از کش بخوان؛ بارگذاری واقعی پایین، ناهمگام است
         val coverBmp = CoverCache.peek(song, dp(320f))
-        val dom = dominantColor(coverBmp)
-        // پس‌زمینه همیشه تیره است تا متن سفید در تم روشن هم خوانا بماند (۱٫۱۰٫۳)
-        val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(blend(dom, Color.BLACK, 0.55f),
-                blend(Palette.petrolDeep, Color.BLACK, 0.35f), Palette.ink))
-        nowPlaying.background = bg
+        val c = spotlightColors(song)
+        nowPlaying.background = spotlightBg(c)
+
+        // متن ترانهٔ واقعی کنار فایل؛ اگر نیست خطی ساخته نمی‌شود
+        if (lrcForId != song.id) {
+            lrcForId = song.id
+            currentLrc = emptyList()
+            io.execute {
+                val lines = Lrc.loadFor(song)
+                runOnUiThread {
+                    currentLrc = lines
+                    if (nowPlayingOpen && MusicPlayer.currentSong()?.id == song.id &&
+                        lines.isNotEmpty()) buildNowPlaying()
+                }
+            }
+        }
 
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = L10n.dir
-            setPadding(dp(24f), dp(18f), dp(24f), dp(28f))
+            // پایین صفحه برای کپسول شناور خالی می‌ماند
+            setPadding(dp(24f), dp(16f), dp(24f), dp(118f))
         }
-        col.applyNavBarBottomPadding(dp(28f))
         scroll.addView(col)
         nowPlaying.addView(scroll, FrameLayout.LayoutParams(-1, -1))
 
-        // سربرگ: بستن + آلبوم + منو
+        // سربرگ: بازگشت + Vivlume/کتابخانهٔ محلی + AI + منو
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = L10n.dir
         }
-        header.addView(iconButton(R.drawable.ic_arrow_back, 44f, 23f, Color.WHITE,
-            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
+        header.addView(iconButton(R.drawable.ic_arrow_back, 46f, 23f, c.text,
+            bg = rippleExact(this, roundedBgExact(
+                Color.TRANSPARENT, 999f, this), 999f)) {
             closeNowPlaying()
-        }.apply { layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f)) })
-        header.addView(label(song.album, 14f, Color.WHITE, bold = true,
-            translate = false).apply {
+        }.apply {
+            contentDescription = L10n.t("بازگشت")
+            layoutParams = LinearLayout.LayoutParams(dp(46f), dp(46f))
+        })
+        val headerTexts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }.singleLineAutoSize())
-        // دکمهٔ AI سر جای استانداردش: نوار بالای پلیر کنار منو (۱٫۱۶٫۱)
+        }
+        headerTexts.addView(label("Vivlume", 15f, c.text, bold = true,
+            translate = false).apply { gravity = Gravity.CENTER })
+        headerTexts.addView(label("کتابخانهٔ محلی", 12f, c.dim).apply {
+            gravity = Gravity.CENTER
+        })
+        header.addView(headerTexts)
         lateinit var npAi: ImageView
-        npAi = iconButton(R.drawable.ic_ai, 44f, 23f, Palette.mustardBright,
-            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
+        npAi = iconButton(R.drawable.ic_ai, 46f, 23f, c.accent,
+            bg = rippleExact(this, roundedBgExact(
+                Color.TRANSPARENT, 999f, this), 999f)) {
             Motion.pop(npAi, 1.15f); artistAiSheet(song)
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f))
+            layoutParams = LinearLayout.LayoutParams(dp(46f), dp(46f))
             contentDescription = L10n.t("دستیار هوش مصنوعی")
         }
         header.addView(npAi)
         lateinit var npMore: ImageView
-        npMore = iconButton(R.drawable.ic_more, 44f, 23f, Color.WHITE,
-            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
+        npMore = iconButton(R.drawable.ic_more, 46f, 23f, c.text,
+            bg = rippleExact(this, roundedBgExact(
+                Color.TRANSPARENT, 999f, this), 999f)) {
             Motion.pop(npMore, 1.15f); songMenu(song, npMore)
-        }.apply { layoutParams = LinearLayout.LayoutParams(dp(44f), dp(44f)) }
+        }.apply { layoutParams = LinearLayout.LayoutParams(dp(46f), dp(46f)) }
         header.addView(npMore)
         col.addView(header)
 
+        val dm = resources.displayMetrics
+        val discDp = SpotlightPlayer.discSizeDp(
+            dm.widthPixels / dm.density, dm.heightPixels / dm.density)
+
         if (lyricsMode) {
-            if (lrcForId != song.id) {
-                lrcForId = song.id
-                currentLrc = emptyList()
-                io.execute {
-                    val lines = Lrc.loadFor(song)
-                    runOnUiThread {
-                        currentLrc = lines
-                        if (nowPlayingOpen && lyricsMode) buildNowPlaying()
-                    }
-                }
-            }
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = roundedBg(0x33000000, WinUi.SHEET_RADIUS, this@MusicActivity,
-                    Palette.glassBorder)
-                setPadding(dp(20f), dp(24f), dp(20f), dp(24f))
-                layoutParams = LinearLayout.LayoutParams(-1, dp(340f)).apply {
-                    topMargin = dp(18f); bottomMargin = dp(18f)
+                setPadding(dp(12f), dp(20f), dp(12f), dp(20f))
+                layoutParams = LinearLayout.LayoutParams(-1, dp(discDp)).apply {
+                    topMargin = dp(20f); bottomMargin = dp(10f)
                 }
             }
             npLyrics = label(
-                if (currentLrc.isEmpty()) "متن ترانه‌ای کنار این فایل پیدا نشد؛ فایل .lrc هم‌نام آهنگ را کنارش بگذار."
+                if (currentLrc.isEmpty())
+                    "متن ترانه‌ای کنار این فایل پیدا نشد؛ فایل .lrc هم‌نام آهنگ را کنارش بگذار."
                 else "…",
-                18f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
+                20f, c.text, bold = true).apply { gravity = Gravity.CENTER }
             box.addView(npLyrics)
             npCover = box
+            npDiscView = null
             col.addView(box)
         } else {
+            // صفحهٔ دایره‌ای کاور: سوژهٔ غالب طرح؛ هنگام پخش می‌چرخد
+            val discWrap = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(discDp), dp(discDp))
+                    .apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        topMargin = dp(22f); bottomMargin = dp(8f)
+                    }
+                contentDescription = "${song.title} • ${song.artist}"
+            }
+            val disc = FrameLayout(this).apply {
+                elevation = dp(14f).toFloat()
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(c.divider)
+                    setStroke(dp(1f), c.divider)
+                }
+                layoutParams = FrameLayout.LayoutParams(-1, -1)
+            }
             val cover = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = roundedBg(Palette.teal, WinUi.SHEET_RADIUS, this@MusicActivity)
                 clipToOutline = true
-                outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                elevation = dp(16f).toFloat()
-                layoutParams = LinearLayout.LayoutParams(-1, dp(340f)).apply {
-                    topMargin = dp(18f); bottomMargin = dp(22f)
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setOval(0, 0, view.width, view.height)
+                    }
                 }
+                layoutParams = FrameLayout.LayoutParams(-1, -1)
                 if (coverBmp != null) setImageBitmap(coverBmp)
                 else {
-                    setImageDrawable(icon(R.drawable.ic_music, Palette.mustardBright))
-                    setPadding(dp(90f), dp(90f), dp(90f), dp(90f))
+                    setImageDrawable(icon(R.drawable.ic_music, c.accent))
+                    val pad = dp(discDp * 0.30f)
+                    setPadding(pad, pad, pad, pad)
                 }
             }
-            npCover = cover
-            col.addView(cover)
-            installCoverSwipe(cover)
+            disc.addView(cover)
+            // سوراخ وسط صفحه و برچسب مرکزی ساده، بدون درخشش و تزئین اضافه
+            val labelSize = dp(discDp * 0.30f)
+            disc.addView(View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(c.capsuleBg)
+                    setStroke(dp(1f), c.divider)
+                }
+                layoutParams = FrameLayout.LayoutParams(labelSize, labelSize)
+                    .apply { gravity = Gravity.CENTER }
+            })
+            val holeSize = dp(14f)
+            disc.addView(View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(c.bgBottom)
+                }
+                layoutParams = FrameLayout.LayoutParams(holeSize, holeSize)
+                    .apply { gravity = Gravity.CENTER }
+            })
+            discWrap.addView(disc)
+            npCover = discWrap
+            npDiscView = disc
+            col.addView(discWrap)
+            installCoverSwipe(discWrap)
+            // چرخش هماهنگ با پخش/مکث و سوییچ انیمیشن برنامه
+            disc.rotation = if (Motion.enabled(this)) npDiscRotation % 360f else 0f
+            if (SpotlightPlayer.shouldSpin(player.isPlaying, Motion.enabled(this))) {
+                val start = disc.rotation
+                npDiscAnimator = android.animation.ObjectAnimator
+                    .ofFloat(disc, View.ROTATION, start, start + 360f).apply {
+                        duration = SpotlightPlayer.DISC_TURN_MS
+                        interpolator = android.view.animation.LinearInterpolator()
+                        repeatCount = android.animation.ValueAnimator.INFINITE
+                        start()
+                    }
+            }
             if (coverBmp == null) io.execute {
                 val bmp = CoverCache.get(this, song, dp(320f)) ?: return@execute
                 runOnUiThread {
                     if (nowPlayingOpen && MusicPlayer.currentSong()?.id == song.id) {
                         cover.setPadding(0, 0, 0, 0)
                         cover.setImageBitmap(bmp)
-                        val dom = dominantColor(bmp)
-                        nowPlaying.background = GradientDrawable(
-                            GradientDrawable.Orientation.TOP_BOTTOM,
-                            intArrayOf(blend(dom, Color.BLACK, 0.55f),
-                                blend(Palette.petrolDeep, Color.BLACK, 0.35f), Palette.ink))
+                        nowPlaying.background = spotlightBg(spotlightColors(song))
                     }
                 }
             }
         }
 
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = L10n.dir
-        }
+        // عنوان بزرگ + خواننده + آلبوم؛ سلسله‌مراتب تایپوگرافی واضح
         val titles = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { topMargin = dp(14f) }
         }
-        titles.addView(label(song.title, 22f, Color.WHITE, bold = true,
+        titles.addView(label(song.title, 24f, c.text, bold = true,
             translate = false).apply {
+            gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setLineSpacing(0f, 1.15f)
+            setLineSpacing(0f, 1.12f)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 29f)
         })
-        titles.addView(label(song.artist, 15.5f, Color.parseColor("#D8E4E8"),
-            translate = false).apply {
+        titles.addView(label(song.artist, 16f, c.dim, translate = false).apply {
+            gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(0, dp(3f), 0, 0)
+            setPadding(0, dp(5f), 0, 0)
         })
-        npTitles = titles
-        titleRow.addView(titles)
-        val fav = store.favorites.contains(song.id)
-        lateinit var npFav: ImageView
-        npFav = iconButton(R.drawable.ic_heart, 48f, 26f,
-            if (fav) Color.parseColor("#FF6B81") else Color.WHITE,
-            bg = ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f)) {
-            store.toggleFavorite(song.id)
-            npFav.setImageDrawable(icon(R.drawable.ic_heart,
-                if (store.favorites.contains(song.id)) Color.parseColor("#FF6B81")
-                else Color.WHITE))
-            Motion.pop(npFav, 1.4f)
-            renderList()
-        }.apply { layoutParams = LinearLayout.LayoutParams(dp(48f), dp(48f)) }
-        titleRow.addView(npFav)
-        col.addView(titleRow)
-
-        // نوار پیشرفت
-        npSeek = SeekBar(this).apply {
-            // نوار پیشرفت همیشه چپ‌به‌راست است، حتی در فارسی راست‌چین (۱٫۱۰٫۷)
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            max = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(Palette.mustardBright)
-            progressBackgroundTintList =
-                android.content.res.ColorStateList.valueOf(0x55FFFFFF)
-            thumb = winUiSliderThumb(this@MusicActivity, Palette.mustardBright, 14f)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14f) }
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser) {
-                        val dur = player.duration.coerceAtLeast(0)
-                        npPos?.text = TimeFmt.format(dur * progress / 1000)
-                    }
-                }
-                override fun onStartTrackingTouch(sb: SeekBar?) { seeking = true }
-                override fun onStopTrackingTouch(sb: SeekBar?) {
-                    seeking = false
-                    val dur = player.duration
-                    if (dur > 0) player.seekTo(dur * (sb?.progress ?: 0) / 1000)
-                }
+        if (song.album.isNotBlank()) titles.addView(
+            label(song.album, 13f, c.dim, translate = false).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(3f), 0, 0)
             })
+        // یک خط متن واقعی ترانه، فقط اگر فایل .lrc کنار آهنگ هست
+        npLyrics = null
+        if (!lyricsMode && currentLrc.isNotEmpty()) {
+            npLyrics = label("…", 14.5f, c.accent).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(dp(8f), dp(10f), dp(8f), 0)
+            }
+            titles.addView(npLyrics)
+        }
+        npTitles = titles
+        col.addView(titles)
+
+        // نوار پیشرفت باریک لهجه‌ای + زمان‌ها
+        npSeek = spotlightSeek(c, c.accent,
+            onScrub = { progress ->
+                val dur = player.duration.coerceAtLeast(0)
+                npPos?.text = TimeFmt.format(dur * progress / 1000)
+            },
+            onStart = { seeking = true },
+            onStop = { progress ->
+                seeking = false
+                val dur = player.duration
+                if (dur > 0) player.seekTo(dur * progress / 1000)
+            }).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { topMargin = dp(12f) }
         }
         col.addView(npSeek)
-        val times = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-        }
-        npPos = label("0:00", 12f, Color.parseColor("#C7D8DE"), translate = false)
-        npDur = label(TimeFmt.format(song.durationMs), 12f,
-            Color.parseColor("#C7D8DE"), translate = false)
-        times.addView(npPos)
-        times.addView(View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-        })
-        times.addView(npDur)
+        val (times, labels) = spotlightTimes(c, "0:00",
+            TimeFmt.format(song.durationMs))
+        npPos = labels.first; npDur = labels.second
         col.addView(times)
 
-        // کنترل‌های اصلی
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(0, dp(10f), 0, dp(6f))
-        }
-        fun ctrl(iconRes: Int, size: Float, iconSize: Float, tint: Int,
-                 bg: android.graphics.drawable.Drawable? = null,
-                 onClick: (ImageView) -> Unit): ImageView {
-            lateinit var btn: ImageView
-            btn = iconButton(iconRes, size, iconSize, tint,
-                bg = bg ?: ripple(this, roundedBg(Color.TRANSPARENT, 999f, this), 999f),
-                onClick = { onClick(btn) }).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-                    .apply { marginStart = dp(6f); marginEnd = dp(6f) }
-            }
-            controls.addView(btn)
-            return btn
-        }
-        ctrl(R.drawable.ic_shuffle, 48f, 24f,
-            if (player.shuffleModeEnabled) Palette.mustardBright else Color.WHITE) { btn ->
-            val now = !player.shuffleModeEnabled
-            player.shuffleModeEnabled = now
-            prefs.musicShuffle = now
-            btn.setImageDrawable(icon(R.drawable.ic_shuffle,
-                if (now) Palette.mustardBright else Color.WHITE))
-            Motion.pop(btn, 1.3f)
-        }
-        ctrl(R.drawable.ic_prev, 56f, 34f, Color.WHITE) { btn -> Motion.pop(btn, 1.18f); trackDirHint = -1; player.seekToPreviousMediaItem() }
-        val npPlay = ctrl(if (player.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
-            72f, 38f, Palette.ink,
-            bg = ripple(this, roundedBg(Palette.mustardBright, 999f, this), 999f)) { btn ->
-            Motion.pop(btn, 1.12f)
-            MusicPlayer.togglePlayPause()
-        }
-        ctrl(R.drawable.ic_next, 56f, 34f, Color.WHITE) { btn -> Motion.pop(btn, 1.18f); trackDirHint = 1; player.seekToNextMediaItem() }
-        ctrl(R.drawable.ic_repeat, 48f, 24f,
-            if (player.repeatMode != Player.REPEAT_MODE_OFF) Palette.mustardBright else Color.WHITE) { btn ->
-            val next = when (player.repeatMode) {
-                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                else -> Player.REPEAT_MODE_OFF
-            }
-            setRepeatMode(next)
-            btn.setImageDrawable(icon(R.drawable.ic_repeat,
-                if (next != Player.REPEAT_MODE_OFF) Palette.mustardBright else Color.WHITE))
-            Motion.pop(btn, 1.3f)
-            toast(when (next) {
-                Player.REPEAT_MODE_ALL -> "تکرار همهٔ صف روشن شد"
-                Player.REPEAT_MODE_ONE -> "تکرار همین آهنگ روشن شد"
-                else -> "تکرار خاموش شد"
-            })
-        }
-        col.addView(controls)
-
-        // ردیف ابزارها: صف، متن ترانه، اکولایزر، تایمر خواب، سرعت
+        // ابزارها روی سطح ساده، نه شیشه: صف، متن، اکولایزر، خواب، سرعت
         val tools = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutDirection = L10n.dir
-            background = roundedBg(0x59000000, 999f, this@MusicActivity, Palette.glassBorder)
-            setPadding(dp(6f), dp(7f), dp(6f), dp(7f))
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14f) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                .apply { topMargin = dp(12f) }
         }
-        fun tool(iconRes: Int, title: String, active: Boolean = false, onClick: () -> Unit) {
+        fun tool(iconRes: Int, title: String, active: Boolean = false,
+                 onClick: () -> Unit) {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 layoutDirection = L10n.dir
+                minimumHeight = dp(46f)
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 isClickable = true
+                isFocusable = true
+                contentDescription = L10n.t(title)
+                background = rippleExact(this@MusicActivity, roundedBgExact(
+                    Color.TRANSPARENT, 12f, this@MusicActivity), 12f)
                 setOnClickListener { Motion.pop(this, 1.08f); onClick() }
             }
             cell.addView(ImageView(this).apply {
-                setImageDrawable(icon(iconRes,
-                    if (active) Palette.mustardBright else Color.WHITE))
-                layoutParams = LinearLayout.LayoutParams(dp(20f), dp(20f))
+                setImageDrawable(icon(iconRes, if (active) c.accent else c.dim))
+                layoutParams = LinearLayout.LayoutParams(dp(21f), dp(21f))
             })
-            cell.addView(label(title, 10.5f,
-                if (active) Palette.mustardBright else Color.WHITE,
-                bold = active).apply {
+            cell.addView(label(title, 11.5f,
+                if (active) c.accent else c.dim, bold = active).apply {
                 maxLines = 1
                 gravity = Gravity.CENTER
                 setPadding(0, dp(3f), 0, 0)
-            }.singleLineAutoSize(10.5f))
+            }.singleLineAutoSize(11.5f))
             tools.addView(cell)
         }
         tool(R.drawable.ic_line_queue, "صف پخش") { openQueuePage() }
@@ -3239,23 +3276,47 @@ class MusicActivity : Activity() {
             buildNowPlaying()
         }
         tool(R.drawable.ic_line_equalizer, "اکولایزر") { equalizerSheet() }
-        tool(R.drawable.ic_line_timer, "تایمر خواب", MusicPlayer.sleepTimerEndMs > 0) { sleepSheet() }
+        tool(R.drawable.ic_line_timer, "تایمر خواب",
+            MusicPlayer.sleepTimerEndMs > 0) { sleepSheet() }
         tool(R.drawable.ic_line_speed, "سرعت") { speedSheet() }
         col.addView(tools)
+
+        // کپسول شیشه‌ای شناور کنترل پایین صفحه
+        val capsule = glassControlCapsule(song, c) {
+            npSig = npSignature(song, MusicPlayer.player?.isPlaying == true)
+        }
+        capsule.layoutParams = FrameLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            marginStart = dp(16f); marginEnd = dp(16f)
+        }
+        val capsuleBox = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(-1, -2).apply {
+                gravity = Gravity.BOTTOM
+            }
+            setPadding(0, 0, 0, dp(18f))
+        }
+        capsuleBox.applyNavBarBottomPadding(dp(18f))
+        capsuleBox.addView(capsule)
+        nowPlaying.addView(capsuleBox)
+
         refreshProgress()
-        // گذار تعویض آهنگ: کاور و عنوان از سمت آهنگ بعدی/قبلی می‌آیند (۱٫۱۰٫۸)
+        // گذار تعویض آهنگ: کاور و عنوان از سمت آهنگ بعدی/قبلی می‌آیند
         if (pendingTrackDir != 0) {
             val fromX = TrackChange.fromXDp(pendingTrackDir, L10n.isEn)
             npCover?.let { Motion.fadeSlideIn(it, fromXDp = fromX, fromYDp = 0f, dur = 380) }
-            npTitles?.let { titles ->
-                titles.postDelayed({
-                    Motion.fadeSlideIn(titles, fromXDp = fromX * 0.6f, fromYDp = 0f, dur = 320)
+            npTitles?.let { t ->
+                t.postDelayed({
+                    Motion.fadeSlideIn(t, fromXDp = fromX * 0.6f, fromYDp = 0f, dur = 320)
                 }, 60)
             }
             pendingTrackDir = 0
         }
-        if (pendingPlayPop) { Motion.pop(npPlay, 1.14f); npCover?.let { Motion.coverSettle(it, player.isPlaying) }; pendingPlayPop = false } else npCover?.let { if (!Motion.enabled(this)) Motion.coverSettle(it, player.isPlaying) }
+        if (pendingPlayPop) {
+            npCover?.let { Motion.coverSettle(it, player.isPlaying) }
+            pendingPlayPop = false
+        }
     }
+
 
     /** سوایپ افقی روی کاور: آهنگ بعدی/قبلی (۱٫۱۰٫۱۰) */
     private fun installCoverSwipe(cover: View) {
@@ -3314,7 +3375,7 @@ class MusicActivity : Activity() {
                 npDur?.text = TimeFmt.format(dur)
             }
             npPos?.text = TimeFmt.format(player.currentPosition)
-            if (lyricsMode && currentLrc.isNotEmpty()) {
+            if (currentLrc.isNotEmpty() && npLyrics != null) {
                 val idx = Lrc.lineAt(currentLrc, player.currentPosition)
                 val text = if (idx >= 0) currentLrc[idx].text else "…"
                 if (npLyrics?.text != text) npLyrics?.text = text
