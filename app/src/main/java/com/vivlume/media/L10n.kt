@@ -643,6 +643,8 @@ object L10n {
         "طولانی‌ترین‌ها" to "Longest",
         "صف پخش" to "Queue",
         "متن ترانه" to "Lyrics",
+        "کاور" to "Cover",
+        "گزینه‌های بیشتر" to "More options",
         "اکولایزر" to "Equalizer",
         "سرعت" to "Speed",
         "متن ترانه‌ای کنار این فایل پیدا نشد؛ فایل .lrc هم‌نام آهنگ را کنارش بگذار." to "No lyrics found next to this file; put a same-name .lrc file beside it.",

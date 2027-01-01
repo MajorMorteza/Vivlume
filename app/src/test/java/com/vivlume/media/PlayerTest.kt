@@ -2367,6 +2367,20 @@ class PlayerTest {
         // شماره‌های صف از ۱ و بدون ردیف ساختگی
         assertEquals(listOf(1, 2, 3), SpotlightPlayer.queueNumbers(3))
         assertTrue(SpotlightPlayer.queueNumbers(0).isEmpty())
+        // 0.0.36: قرص کاور بین نمای کاور و متن ترانه جابه‌جا می‌شود و
+        // برچسبش نمای جاری است
+        assertEquals(SpotlightPlayer.NowPlayingView.COVER,
+            SpotlightPlayer.viewOf(lyricsMode = false))
+        assertEquals(SpotlightPlayer.NowPlayingView.LYRICS,
+            SpotlightPlayer.viewOf(lyricsMode = true))
+        assertEquals(SpotlightPlayer.NowPlayingView.LYRICS,
+            SpotlightPlayer.viewAfterCoverPill(SpotlightPlayer.NowPlayingView.COVER))
+        assertEquals(SpotlightPlayer.NowPlayingView.COVER,
+            SpotlightPlayer.viewAfterCoverPill(SpotlightPlayer.NowPlayingView.LYRICS))
+        assertEquals("کاور", SpotlightPlayer.coverPillLabelFa(
+            SpotlightPlayer.NowPlayingView.COVER))
+        assertEquals("متن ترانه", SpotlightPlayer.coverPillLabelFa(
+            SpotlightPlayer.NowPlayingView.LYRICS))
         // کنتراست در هر هفت پالت، روشن/تیره و با کاور روشن/تیره/بدون کاور
         val dominants = listOf<Int?>(null, 0xFFFFFFFF.toInt(),
             0xFF000000.toInt(), 0xFFE8B33D.toInt(), 0xFF7DEFFC.toInt())

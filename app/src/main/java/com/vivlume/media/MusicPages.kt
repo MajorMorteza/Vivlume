@@ -300,6 +300,21 @@ object SpotlightPlayer {
         return minOf(byWidth, byHeight).coerceIn(168f, 304f)
     }
 
+    /** نمای جاری صفحهٔ پخش: کاور چرخان یا متن ترانه (0.0.36) */
+    enum class NowPlayingView { COVER, LYRICS }
+
+    fun viewOf(lyricsMode: Boolean): NowPlayingView =
+        if (lyricsMode) NowPlayingView.LYRICS else NowPlayingView.COVER
+
+    /** قرص وسط ردیف پایین بین کاور و متن ترانه جابه‌جا می‌شود */
+    fun viewAfterCoverPill(current: NowPlayingView): NowPlayingView =
+        if (current == NowPlayingView.COVER) NowPlayingView.LYRICS
+        else NowPlayingView.COVER
+
+    /** برچسب قرص، نمای جاری را نشان می‌دهد تا وضعیت روشن باشد */
+    fun coverPillLabelFa(view: NowPlayingView): String =
+        if (view == NowPlayingView.COVER) "کاور" else "متن ترانه"
+
     /** شمارهٔ ردیف صف از ۱؛ ردیف جاری همان شاخص پلیر است */
     fun queueNumbers(queueSize: Int): List<Int> =
         if (queueSize <= 0) emptyList() else (1..queueSize).toList()

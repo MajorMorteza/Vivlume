@@ -698,4 +698,6 @@
     <string name="str_7d8155b168" formatted="false">"Play song"</string>
     <string name="str_d4bb740b24" formatted="false">"Previous song"</string>
     <string name="str_cca4fc5a8c" formatted="false">"Next song"</string>
+    <string name="str_50309305f393" formatted="false">"Cover"</string>
+    <string name="str_41d52f3332d5" formatted="false">"More options"</string>
 </resources>
